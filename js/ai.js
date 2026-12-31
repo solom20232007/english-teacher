@@ -41,7 +41,21 @@ async function ask(system,turns,o={}){
   catch(e){first??=e;if(!['limit','busy','slow','model','empty'].includes(e.code))throw e;try{list??=await models()}catch{throw first}const nx=choose(list,tried);if(!nx)throw first;m=nx}}
  throw first}
 const askJson=async(...a)=>{const t=await ask(...a);try{return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch{throw err('empty',{detail:'unreadable answer'})}};
-export const ai={ask,askJson,models:async()=>list??=await models(),has:()=>!!key,model:()=>active||model,
+// Gemini's own voice: text in, WAV out. Newer models use "interactions", older ones "generateContent".
+const TTS=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-tts-preview'];let ttsAt=0;
+const b64=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
+const wav=u=>{if(u[0]===82&&u[1]===73&&u[2]===70)return new Blob([u],{type:'audio/wav'});const h=new DataView(new ArrayBuffer(44)),t=(p,x)=>[...x].forEach((c,i)=>h.setUint8(p+i,c.charCodeAt(0)));t(0,'RIFF');h.setUint32(4,36+u.length,true);t(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);t(36,'data');h.setUint32(40,u.length,true);return new Blob([h,u],{type:'audio/wav'})};
+const sound=x=>{if(!x||typeof x!=='object')return null;if(typeof x.data==='string'&&x.data.length>200&&(x.type==='audio'||/^audio/.test(x.mimeType||x.mime_type||'')))return x.data;for(const v of Object.values(x)){const d=sound(v);if(d)return d}return null};
+async function voice(text,name){
+ if(!key)throw err('setup');let first=null;
+ for(;ttsAt<TTS.length;ttsAt++){const m=TTS[ttsAt];
+  for(const old of[false,true]){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),30000);
+   try{const res=await send(old?`models/${m}:generateContent`:'interactions',old?{contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:name}}}}}:{model:m,input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:name}]}},ctl.signal);
+    if(!res.ok)throw await readErr(res);const d=sound(await res.json());if(!d)throw err('empty',{detail:'no audio'});return wav(b64(d))}
+   catch(e){const x=e?.code&&typeof e.code==='string'?{model:m,...e}:err(ctl.signal.aborted?'slow':'busy',{model:m});first??=x;if(x.code==='key'||x.code==='offline')throw x;if(!['bad','model','empty'].includes(x.code))break}
+   finally{clearTimeout(tm)}}}
+ ttsAt=0;throw first}
+export const ai={voice,ask,askJson,models:async()=>list??=await models(),has:()=>!!key,model:()=>active||model,
  async connect(k){k=k.trim();if(!k)throw err('setup');const l=await models(k),m=choose(l);if(!m)throw err('model');const old=[key,model,active,list];key=k;list=l;model=m;active='';
   try{await ask('',[{me:true,t:'Reply with one short friendly greeting.'}])}catch(e){if(e.code!=='limit'&&e.code!=='busy'&&e.code!=='slow'){[key,model,active,list]=old;throw e}}
   if(active)model=active;active='';ls.set(KEY,key);ls.set(MODEL,model);return model},

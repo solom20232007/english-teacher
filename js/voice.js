@@ -6,29 +6,56 @@ const man=v=>MAN.test(v.name)&&!/Female/i.test(v.name);
 function best(t){const v=voices(),k=t==='adam'?man:x=>WOMAN.test(x.name)&&!man(x);const rank=x=>(/Natural/i.test(x.name)?4:0)+(/Google/i.test(x.name)?2:0)+(x.lang.replace('_','-')==='en-US'?1:0);
  const c=v.filter(k).sort((a,b)=>rank(b)-rank(a));return c[0]||v[0]||null}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
-const tts=syn&&window.SpeechSynthesisUtterance&&{
- async speak(text,{voice,rate=1,teacher}={}){
-  tts.stop();const my=++tok;let v=voices().find(x=>x.name===voice)||best(teacher);
-  const parts=[];for(const m of text.matchAll(/[^.!?]+[.!?]*\s*/g))parts.push({t:m[0],at:m.index});if(!parts.length)parts.push({t:text,at:0});
-  sf({state:'starting'});let t0=0,ok=false;
-  // browsers drop speech queued right after cancel()
-  await wait(120);
-  const one=p=>new Promise(res=>{if(my!==tok)return res('stopped');
-   const u=window.__u=new SpeechSynthesisUtterance(p.t);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=rate;let on=0,quiet=0,over=false;const born=performance.now(),max=p.t.length/8/rate*1000+6000;
-   const end=x=>{if(over)return;over=true;clearInterval(iv);if(my===tok)stopCur=null;res(x)};stopCur=()=>end('stopped');
-   u.onstart=()=>{if(over)return;on=performance.now();if(!t0){t0=on;sf({state:'speaking'});pf({ms:0})}pf({ci:p.at})};
-   u.onboundary=e=>{if(!over)pf({ci:p.at+e.charIndex})};
-   u.onend=()=>end(on?'ok':'silent');u.onerror=()=>end(on?'ok':'silent');
-   // some voices never report the end, so watch the engine as well
-   const iv=setInterval(()=>{const n=performance.now();if(!on&&n-born>5000)return end('silent');if(on&&n-on>max)return end('ok');if(on&&!syn.speaking&&!syn.pending){if(++quiet>4)end('ok')}else quiet=0},200);
-   syn.resume();syn.speak(u)});
-  for(const p of parts){let r=await one(p);
-   if(r==='silent'&&my===tok){syn.cancel();const alt=voices().find(x=>x.localService&&x!==v);if(alt)v=alt;await wait(200);r=await one(p)}
-   if(r==='stopped'||my!==tok)throw{code:'stopped'};
-   if(r==='silent'){syn.cancel();sf({state:'idle',reason:'upstream_error'});throw{code:'upstream_error'}}ok=true}
-  sf({state:'idle',reason:'completed'});return{playedMs:performance.now()-t0,voice:v?.name}},
- stop:async()=>{const was=stopCur;tok++;stopCur=null;was?.();if(syn.speaking||syn.pending)syn.cancel();sf({state:'idle',reason:'stopped'})},
+const has=!!(syn&&window.SpeechSynthesisUtterance),MUTE='aiteacher.mute';
+const muted=v=>{try{if(v===undefined)return Date.now()-(+localStorage.getItem(MUTE)||0)<864e5;v?localStorage.setItem(MUTE,Date.now()):localStorage.removeItem(MUTE)}catch{return false}};
+let good=null,dead=!has||muted(),net=null,log=[];
+// speak one sentence with one browser voice (null = whatever the browser picks)
+const one=(p,v,rate,my,st)=>new Promise(res=>{if(my!==tok)return res('stopped');
+ const u=window.__u=new SpeechSynthesisUtterance(p.t);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=rate;let on=0,quiet=0,over=false;const born=performance.now(),max=p.t.length/8/rate*1000+6000;
+ const end=(x,why)=>{if(over)return;over=true;clearInterval(iv);if(my===tok)stopCur=null;if(x==='silent')log.push((v?.name||'default')+': '+why);res(x)};stopCur=()=>end('stopped');
+ u.onstart=()=>{if(over)return;on=performance.now();if(!st.t0){st.t0=on;sf({state:'speaking'});pf({ms:0})}pf({ci:p.at})};
+ u.onboundary=e=>{if(!over)pf({ci:p.at+e.charIndex})};
+ u.onend=()=>end(on?'ok':'silent','ended early');u.onerror=e=>end(on?'ok':'silent',e.error||'error');
+ // some voices never report the end, so watch the engine as well
+ const iv=setInterval(()=>{const n=performance.now();if(!on&&n-born>4500)return end('silent','no start');if(on&&n-on>max)return end('ok');if(on&&!syn.speaking&&!syn.pending){if(++quiet>4)end('ok')}else quiet=0},200);
+ syn.resume();syn.speak(u)});
+async function browserSpeak(parts,{voice,rate,teacher},my){
+ const all=voices(),pick=all.find(x=>x.name===voice)||best(teacher);
+ // the chosen voice, then the ones installed on this computer, then the rest, then the browser's default
+ let order=[...new Set([good,pick,...all.filter(v=>v.localService).slice(0,3),...all.filter(v=>!v.localService).slice(0,2),null])];if(good)order=[good,...order.filter(v=>v!==good)];else order=order.filter((v,i)=>v||i===order.length-1);
+ if(voice&&pick&&pick.name===voice&&good!==pick)order=[pick,...order.filter(v=>v!==pick)];
+ const st={t0:0};let v,n=0,late=0;
+ for(v of order){const r=await one(parts[0],v,rate,my,st);if(r==='stopped'||my!==tok)throw{code:'stopped'};if(r==='ok'){n=1;break}syn.cancel();if(/no start$/.test(log.at(-1))&&++late>2)break;await wait(250)}
+ if(!n){if(net){dead=true;muted(true)}throw{code:'silent'}}good=v;
+ for(const p of parts.slice(1)){const r=await one(p,v,rate,my,st);if(r==='stopped'||my!==tok)throw{code:'stopped'};if(r==='silent')syn.cancel()}
+ return{playedMs:performance.now()-st.t0,voice:v?.name||'browser default'}}
+const store=new Map();
+async function clip(text,name){const k=name+'|'+text;if(store.has(k))return store.get(k);const url='https://voice.local/'+encodeURIComponent(k).slice(0,1800);let c=null;
+ try{c=await caches.open('aiteacher-voice');const h=await c.match(url);if(h){const b=await h.blob();store.set(k,b);return b}}catch{}
+ const b=await net(text,name);store.set(k,b);if(store.size>60)store.delete(store.keys().next().value);if(url.length<1800)c?.put(url,new Response(b)).catch(()=>{});return b}
+let au=null;
+async function netSpeak(text,{rate,teacher},my){
+ const b=await clip(text,teacher==='adam'?'Charon':'Leda');if(my!==tok)throw{code:'stopped'};
+ au??=new Audio();const u=URL.createObjectURL(b);au.src=u;au.playbackRate=au.defaultPlaybackRate=rate;au.preservesPitch=true;const t0=performance.now();
+ try{await new Promise((res,rej)=>{let iv;const end=(ok,e)=>{clearInterval(iv);au.onended=au.onerror=null;if(my===tok)stopCur=null;ok?res():rej(e)};
+  stopCur=()=>{au.pause();end(false,{code:'stopped'})};au.onended=()=>end(true);au.onerror=()=>end(false,{code:'play',detail:'audio error'});
+  au.play().then(()=>{if(my!==tok)return;sf({state:'speaking'});pf({ms:0});iv=setInterval(()=>{if(au.duration)pf({ci:au.currentTime/au.duration*text.length,cps:text.length/au.duration*rate})},90)},e=>end(false,{code:'play',detail:e.name}))})}
+ finally{URL.revokeObjectURL(u)}
+ return{playedMs:performance.now()-t0,voice:'Gemini'}}
+const tts={
+ async speak(text,o={}){
+  tts.stop();const my=++tok;o={rate:1,...o};log=[];const parts=[];for(const m of text.matchAll(/[^.!?]+[.!?]*\s*/g))parts.push({t:m[0],at:m.index});if(!parts.length)parts.push({t:text,at:0});
+  sf({state:'starting'});await wait(120);if(my!==tok)throw{code:'stopped'};
+  const useNet=o.voice==='gemini',can=()=>!!net;let last=null;
+  for(const how of useNet?['net','web']:dead?['net','web']:['web','net'])try{
+    if(how==='net'&&!can()||how==='web'&&(!has||dead&&!useNet&&last?.code!=='limit'&&last?.code!=='setup'))continue;
+    const r=how==='net'?await netSpeak(text,o,my):await browserSpeak(parts,o,my);if(my!==tok)throw{code:'stopped'};sf({state:'idle',reason:'completed'});return r}
+   catch(e){if(e?.code==='stopped'||my!==tok)throw{code:'stopped'};last=e;log.push(how+': '+[e?.code,e?.model,e?.status,e?.detail].filter(Boolean).join(' '))}
+  sf({state:'idle',reason:'upstream_error'});throw{code:last?.code==='silent'||!last?'silent':last.code,detail:log.join('; ').slice(0,400)}},
+ async stop(){const was=stopCur;tok++;stopCur=null;was?.();if(syn&&(syn.speaking||syn.pending))syn.cancel();sf({state:'idle',reason:'stopped'})},
+ online:f=>{net=f},retry:()=>{dead=!has;muted(false);good=null},log:()=>log.join('; '),
  onState:f=>sf=f,onPosition:f=>pf=f};
+
 /* recorder: our own microphone capture, ends by itself after a pause */
 const recd=navigator.mediaDevices?.getUserMedia&&{on:false,
  async start({auto=true,silence=1900,max=60000,noSpeech=12000,onLevel}={}){
