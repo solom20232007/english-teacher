@@ -2,27 +2,36 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>My English Teacher</title>
+<title>My English Teacher — Your AI Classroom</title>
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="description" content="Speak English with an animated teacher. Open conversations, corrections after every sentence, and grammar lessons from A1 to B2.">
+<meta name="description" content="Practise spoken English with your personal AI teacher. Conversations, corrections, grammar lessons and progress in one classroom.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
-<link rel="icon" href="img/icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1c5f63">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="icon" href="img/icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#0b1220">
+<link rel="stylesheet" href="style.css?v=5">
 </head>
 <body>
 <header>
  <h1>My English Teacher</h1>
- <nav id="nav"><button data-v="talk">Talk</button><button data-v="grammar">Grammar</button><button data-v="practice">Practice</button><button data-v="progress">Progress</button></nav>
- <button id="openSet">Settings</button>
+ <nav id="nav" aria-label="Learning areas"><button data-v="talk">Talk</button><button data-v="grammar">Grammar</button><button data-v="practice">Practice</button><button data-v="progress">Progress</button></nav>
+ <button id="openSet" aria-label="Open settings">Settings</button>
 </header>
 <main>
- <section id="stage" aria-label="Your teacher"><img id="still" src="img/maya.jpg" alt=""><div id="face"></div>
-  <div id="status" role="status">Ready</div><button id="hushB" hidden>Stop talking</button></section>
- <section id="side">
+ <section id="stage" aria-label="Your AI English teacher" data-mode="idle">
+  <img id="still" src="img/maya.jpg" alt="Your English teacher"><div id="face" aria-hidden="true"></div>
+  <div class="stage-topline"><span class="live-mark"></span><span>LIVE CLASSROOM</span><span class="stage-level" id="teacherLevel">Choose your level</span></div>
+  <div class="teacher-card" aria-live="polite">
+   <span class="teacher-kicker">YOUR PERSONAL ENGLISH COACH</span>
+   <strong id="teacherName">Maya</strong>
+   <span id="teacherTagline">Ready to practise with you</span>
+   <button type="button" id="teacherSettings" class="teacher-change">Change teacher or voice</button>
+  </div>
+  <div id="status" role="status" aria-live="polite">Ready</div><button id="hushB" hidden>Stop talking</button>
+ </section>
+ <section id="side" aria-label="Learning workspace">
   <div id="pane"><div id="talk"></div><div id="grammar" hidden></div><div id="practice" hidden></div><div id="progress" hidden></div></div>
   <div id="dock" hidden>
    <form id="f"><button type="button" id="mic" aria-label="Speak" title="Speak (space bar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
-   <textarea id="draft" rows="1" aria-label="Type in English" placeholder="Or type here"></textarea><button class="main" id="send">Send</button></form>
+   <textarea id="draft" rows="1" aria-label="Type in English" placeholder="Write a message to your teacher…"></textarea><button class="main" id="send">Send</button></form>
    <div class="row"><p id="note"></p><button class="link" id="cancelMic" hidden>Cancel</button><span id="tools" class="row"><button class="link" id="simple">Explain simpler</button><button class="link" id="idea">Give me an idea</button><button class="link" id="end">Finish</button></span></div>
   </div>
  </section>
@@ -32,6 +41,7 @@
  <label>Voice<select id="s-voice"></select></label>
  <label>Speaking speed<select id="s-rate"><option value="0.75">Slow</option><option value="0.88">A little slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
  <button id="try">Hear the voice</button>
+ <label>Explanation language<select id="s-helpLanguage"><option value="adaptive">Adaptive (Arabic when needed)</option><option value="arabic">Arabic support</option><option value="english">English only</option></select></label>
  <label>Your level<select id="s-level"><option value="">Not set</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select></label>
  <label class="c"><input type="checkbox" id="s-auto"> Send when I stop speaking</label>
  <label class="c"><input type="checkbox" id="s-hands"> Open the microphone after the teacher speaks</label>
@@ -50,6 +60,6 @@
 <dialog id="chkD" aria-labelledby="h-chk"><h2 id="h-chk">Test everything</h2><p>When you see "Speak now", say: <b>Hello, how are you today?</b></p><div id="cout"></div>
  <div class="row gap"><button class="main" id="cgo">Start the test</button><button id="ccopy" hidden>Copy the result</button><button data-close>Close</button></div></dialog>
 <noscript>This page needs JavaScript.</noscript>
-<script type="module" src="js/app.js?v=4"></script>
+<script type="module" src="js/app.js?v=7"></script>
 </body>
 </html>
