@@ -84,24 +84,24 @@ const recd=navigator.mediaDevices?.getUserMedia&&{on:false,soft:way(),
     if(i>1&&!o.device)break;let r;try{r=await recd.take({...o,soft,device,noSpeech:i?Math.max(8000,total-7000):7000})}catch(e){if(i===0||tries.length===0)throw e;break}
     r.soft=soft;tries.push(r);if(!r.silent){recd.soft=soft;way(soft);break}
     if(r.dropped||recd.halt||i===3)break;if(i===1&&!o.device)break;o.onSwitch?.(r)}
-   const best=tries.at(-1);return best.silent?{...best,peak:Math.max(...tries.map(x=>x.peak)),tried:tries.length}:{...best,tried:tries.length}}
+   const best=tries.at(-1);return best.silent?{...tries.reduce((a,b)=>b.snr>a.snr?b:a),dropped:best.dropped,tried:tries.length}:{...best,tried:tries.length}}
   finally{recd.on=false}},
  async take({auto=true,silence=1900,max=60000,noSpeech=12000,onLevel,device='',soft=false}={}){
   let st,ac;
-  try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:soft,noiseSuppression:soft,autoGainControl:soft,...(device?{deviceId:{ideal:device}}:{})}})}
+  try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:soft,noiseSuppression:soft,autoGainControl:false,...(device?{deviceId:{ideal:device}}:{})}})}
   catch(e){throw{code:e.name==='NotAllowedError'?'nomicperm':e.name==='NotFoundError'?'nomic':'micbusy',detail:e.name}}
-  try{ac=new AudioContext();await ac.resume();const src=ac.createMediaStreamSource(st),hp=ac.createBiquadFilter(),h2=ac.createBiquadFilter(),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain();z.gain.value=0;hp.type='highpass';hp.frequency.value=h2.frequency.value=105;h2.type='highpass';const ch=[];const hist=[];let top0=0,spoke=0,last=0,peak=0,t=0;const fr=4096/ac.sampleRate*1000;
+  try{ac=new AudioContext();await ac.resume();const src=ac.createMediaStreamSource(st),hp=ac.createBiquadFilter(),h2=ac.createBiquadFilter(),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain();z.gain.value=0;hp.type='highpass';hp.frequency.value=h2.frequency.value=105;h2.type='highpass';const ch=[];const hist=[];let low=1,top0=0,spoke=0,last=0,peak=0,t=0;const fr=4096/ac.sampleRate*1000;
    const why=await new Promise(res=>{const guard=setInterval(()=>{if(recd.halt||st.getTracks()[0].readyState!=='live')res('end')},120);const big=setTimeout(()=>res('end'),max+3000);recd.off=()=>{clearInterval(guard);clearTimeout(big)};
     pr.onaudioprocess=e=>{const d=new Float32Array(e.inputBuffer.getChannelData(0));ch.push(d);let q=0;for(const x of d)q+=x*x;const r=Math.sqrt(q/d.length);t+=fr;peak=Math.max(peak,r);onLevel?.(Math.min(1,Math.sqrt(r)*2.6));
-     hist.push(r);if(hist.length>45)hist.shift();const floor=[...hist].sort((x,y)=>x-y)[Math.floor(hist.length*.2)],loud=r>Math.max(.0008,floor*2,top0*.09);if(loud){top0=Math.max(top0*.995,r);spoke+=fr;last=t}
-     if(t>max)res('end');else if(auto&&spoke>250&&t-last>silence)res('end');else if(spoke<=250&&(t>2200&&peak<.0004||auto&&t>noSpeech))res('silent')};
+     hist.push(r);if(hist.length>45)hist.shift();const floor=[...hist].sort((x,y)=>x-y)[Math.floor(hist.length*.2)],loud=r>Math.max(.0002,floor*1.9,top0*.09);low=floor;if(loud){top0=Math.max(top0*.995,r);spoke+=fr;last=t}
+     if(t>max)res('end');else if(auto&&spoke>250&&t-last>silence)res('end');else if(spoke<=250&&(t>2200&&peak<.00004||auto&&t>noSpeech))res('silent')};
     src.connect(hp);hp.connect(h2);h2.connect(pr);pr.connect(z);z.connect(ac.destination)});
    recd.off();pr.onaudioprocess=null;const label=st.getTracks()[0].label;
-   const out={peak,label,spoke,silent:why==='silent'||spoke<=250&&!(recd.halt&&t>600&&peak>.0008),dropped:recd.drop};if(out.dropped||!ch.length)return out;
+   const out={peak,label,snr:peak/(low||1e-6),spoke,silent:why==='silent'||spoke<=250&&!(recd.halt&&t>600&&peak>.0001),dropped:recd.drop};if(out.dropped||!ch.length)return out;
    const n=ch.reduce((a,c)=>a+c.length,0),all=new Float32Array(n);let o=0;for(const c of ch){all.set(c,o);o+=c.length}
    const off=new OfflineAudioContext(1,Math.ceil(n/ac.sampleRate*16000),16000),b=off.createBuffer(1,n,ac.sampleRate);b.copyToChannel(all,0);const s=off.createBufferSource();s.buffer=b;s.connect(off.destination);s.start();const w=(await off.startRendering()).getChannelData(0);
    // make a quiet recording loud enough
-   let top=0;for(const x of w)top=Math.max(top,Math.abs(x));const gain=top?Math.min(60,.8/top):1;for(let i=0;i<w.length;i++)w[i]*=gain;
+   let top=0;for(const x of w)top=Math.max(top,Math.abs(x));const gain=top?Math.min(400,.8/top):1;for(let i=0;i<w.length;i++)w[i]*=gain;
    const v=new DataView(new ArrayBuffer(44+w.length*2)),str=(p,x)=>[...x].forEach((c,i)=>v.setUint8(p+i,c.charCodeAt(0)));str(0,'RIFF');v.setUint32(4,36+w.length*2,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,16000,true);v.setUint32(28,32000,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,w.length*2,true);
    for(let i=0;i<w.length;i++)v.setInt16(44+i*2,Math.max(-1,Math.min(1,w[i]))*32767,true);
    const u=new Uint8Array(v.buffer);let a='';for(let i=0;i<u.length;i+=32768)a+=String.fromCharCode(...u.subarray(i,i+32768));out.wav=btoa(a);return out}
