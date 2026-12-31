@@ -1,5 +1,5 @@
 import {ai} from './ai.js?v=5';
-import {tts,recd,voices} from './voice.js?v=4';
+import {tts,recd,voices} from './voice.js?v=5';
 import {face} from './face.js';
 import {LESSONS} from './lessons.js';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -57,7 +57,7 @@ async function listen(cb=onVoice,btn=$('mic')){
  btn.classList.remove('on');btn.style.removeProperty('--l');$('cancelMic').hidden=true;if(mode==='listen')setMode('idle');
  if(e){note(etxt(e));cb.fail?.(etxt(e));return}
  if(!o||o.dropped){note('');return}
- if(o.silent){const m=o.peak<.002?'No sound comes from the microphone. Check which microphone Windows uses.':'I did not hear you. Press the microphone and speak again.';note(m);cb.fail?.(m);return}
+ if(o.silent){const m=o.peak<.0015?'No sound comes from the microphone. Check which microphone Windows uses.':'I did not hear you. Press the microphone and speak again.';note(m);cb.fail?.(m);return}
  note('');cb(o.wav)}
 const dropMic=async()=>{if(recd?.on){recd.stop(true);for(let i=0;i<40&&recd.on;i++)await sleep(50)}};
 const NOTHING=/^[\s("'.]*(nothing|silence|inaudible|no speech)[\s)"'.]*$/i;
@@ -225,10 +225,10 @@ let sure=0;$('wipe').onclick=()=>{if(Date.now()-sure>5000){sure=Date.now();$('se
 /* self test */
 let rep='';const line=(ok,t,x)=>{const d=document.createElement('div');d.innerHTML=`<b class="${ok?'ok':'no'}" style="text-decoration:none">${ok?'Works':'Problem'}</b> ${esc(t)}`;$('cout').append(d);rep+=(ok?'OK ':'FAIL ')+x+'\n'};
 $('openChk').onclick=()=>{$('setD').close();$('cout').replaceChildren();$('ccopy').hidden=true;$('chkD').showModal()};$('chkD').onclose=()=>recd?.on&&recd.stop(true);$('ccopy').onclick=()=>navigator.clipboard.writeText(rep).then(()=>$('ccopy').textContent='Copied',()=>{});
-$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web5 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
+$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web6 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
  b.textContent='Testing Gemini…';const t=performance.now();try{await ai.ask('',[{me:true,t:'Say hello in five words.'}]);const n=((performance.now()-t)/1000).toFixed(1);line(true,`Gemini answered in ${n} seconds (${ai.model()}).`,`ai ${ai.model()} ${n}s [${ai.trace()}]`)}catch(e){line(false,etxt(e),'ai '+ecode(e)+' ['+ai.trace()+']')}
  b.textContent='Listen…';if(tts)try{pend='Hello! Can you hear me?';const r=await tts.speak(pend,{voice:P.voice,rate:P.rate,teacher:P.teacher});line(true,`Voice: ${r.voice||'default'}.`,'tts '+r.voice+(tts.log()?' after '+tts.log():''))}catch(e){line(false,e.code==='limit'?'The free voice limit is used up for now.':'No voice could play.','tts '+e.code+' n='+voices().length+' '+(e.detail||''))}else line(false,'This browser has no voices.','tts none');
- b.textContent='Speak now';if(recd)try{const o=await recd.start({noSpeech:8000,max:12000});line(!o.silent,o.silent?`The microphone heard nothing (${o.label}).`:`The microphone heard you (${o.label}).`,`mic peak=${o.peak.toFixed(4)} spoke=${Math.round(o.spoke)} ${o.label}`);if(o.wav&&!o.silent&&ai.has()){b.textContent='Understanding…';try{const h=await ai.ask('',[{me:true,t:'Transcribe the audio exactly. Reply with the transcript only.'}],{audio:o.wav});line(true,'I understood: '+h.trim(),'heard '+h.trim())}catch(e){line(false,etxt(e),'heard '+ecode(e))}}}catch(e){line(false,etxt(e),'mic '+e.code+' '+(e.detail||''))}
+ b.textContent='Speak now';const lv=document.createElement('div');lv.className='speaknow';lv.innerHTML='<b>Speak now</b> Hello, how are you today?<i></i>';$('cout').append(lv);if(recd)try{const o=await recd.start({noSpeech:12000,max:16000,onLevel:l=>lv.style.setProperty('--v',Math.round(Math.min(1,l*3)*100)+'%')});lv.remove();line(!o.silent,o.silent?(o.peak<.0015?'No sound at all came from the microphone. In Windows, open Settings, System, Sound, and check the input device and its volume':'The microphone heard only very quiet sound. Move closer, or raise the input volume in Windows')+` (${o.label}).`:`The microphone heard you (${o.label}).`,`mic peak=${o.peak.toFixed(4)} spoke=${Math.round(o.spoke)} ${o.label}`);if(o.wav&&!o.silent&&ai.has()){b.textContent='Understanding…';try{const h=await ai.ask('',[{me:true,t:'Transcribe the audio exactly. Reply with the transcript only.'}],{audio:o.wav});line(true,'I understood: '+h.trim(),'heard '+h.trim())}catch(e){line(false,etxt(e),'heard '+ecode(e))}}}catch(e){lv.remove();line(false,etxt(e),'mic '+e.code+' '+(e.detail||''))}
  busy=false;b.textContent='Test again';b.disabled=false;$('ccopy').hidden=false};
 
 showFace();go('talk');if(!ai.has())openKey();

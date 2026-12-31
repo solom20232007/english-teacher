@@ -62,10 +62,10 @@ const recd=navigator.mediaDevices?.getUserMedia&&{on:false,
   if(recd.on)return null;recd.on=true;let st,ac;recd.halt=false;recd.drop=false;
   try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})}
   catch(e){recd.on=false;throw{code:e.name==='NotAllowedError'?'nomicperm':e.name==='NotFoundError'?'nomic':'micbusy',detail:e.name}}
-  try{ac=new AudioContext();await ac.resume();const src=ac.createMediaStreamSource(st),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain();z.gain.value=0;const ch=[];let floor=.004,spoke=0,last=0,peak=0,t=0;const fr=4096/ac.sampleRate*1000;
+  try{ac=new AudioContext();await ac.resume();const src=ac.createMediaStreamSource(st),pr=ac.createScriptProcessor(4096,1,1),z=ac.createGain();z.gain.value=0;const ch=[];const hist=[];let spoke=0,last=0,peak=0,t=0;const fr=4096/ac.sampleRate*1000;
    const why=await new Promise(res=>{const guard=setInterval(()=>{if(recd.halt||st.getTracks()[0].readyState!=='live')res('end')},120);const big=setTimeout(()=>res('end'),max+3000);recd.off=()=>{clearInterval(guard);clearTimeout(big)};
     pr.onaudioprocess=e=>{const d=new Float32Array(e.inputBuffer.getChannelData(0));ch.push(d);let q=0;for(const x of d)q+=x*x;const r=Math.sqrt(q/d.length);t+=fr;peak=Math.max(peak,r);onLevel?.(Math.min(1,r*9));
-     const loud=r>Math.max(.009,floor*3);if(!loud)floor=floor*.93+r*.07;else{spoke+=fr;last=t}
+     hist.push(r);if(hist.length>45)hist.shift();const floor=[...hist].sort((x,y)=>x-y)[Math.floor(hist.length*.2)],loud=r>Math.max(.0035,floor*2.2);if(loud){spoke+=fr;last=t}
      if(t>max)res('end');else if(auto&&spoke>250&&t-last>silence)res('end');else if(auto&&spoke<=250&&t>noSpeech)res('silent')};
     src.connect(pr);pr.connect(z);z.connect(ac.destination)});
    recd.off();pr.onaudioprocess=null;const label=st.getTracks()[0].label;
