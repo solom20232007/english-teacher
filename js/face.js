@@ -93,6 +93,8 @@ function update(t,{mode,mood,say,cps=14,still}){
  Object.assign(G,{o:0,s:1,f:mode==='think'?.25:0,t:1,br:mode==='listen'?2.5:mode==='think'?1.5:mood==='care'?2:0});
  if(say){const pos=(say.ms+performance.now()-say.at)/1000*cps,w=planFor(say.text).find(x=>pos>=x.a&&pos<x.b+.5);
   if(w){const f=(pos-w.a)/(w.b-w.a+.5),v=w.v.find(x=>f>=x[1]&&f<x[2]);if(v&&SHAPE[v[0]])[G.o,G.s,G.f,G.t]=SHAPE[v[0]]}
+  // with a real sound level, the mouth closes when the voice is silent and opens more when it is loud
+  if(say.amp!==undefined)G.o=say.amp<.07?0:(G.o||6)*Math.min(1.1,.45+say.amp);
   G.br+=1.2+Math.sin(t/470)*1.4}
  if(t>blinkAt){bl=1;blinkAt=t+(Math.random()<.12?320:2300+Math.random()*3400)}bl=Math.max(0,bl-dt*5.2);
  if(t>look){look=t+900+Math.random()*2200;const r=mode==='listen'?.5:1.6;G.lx=(Math.random()-.5)*2*r;G.ly=(Math.random()-.5)*r;if(mode==='think'){G.lx=3.6;G.ly=-3}}

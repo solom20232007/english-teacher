@@ -34,6 +34,7 @@
  <label>Voice<select id="s-voice"></select></label>
  <label>Microphone<select id="s-mic"></select></label>
  <label>Speaking speed<select id="s-rate"><option value="0.75">Slow</option><option value="0.88">A little slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
+ <label>Mouth timing<select id="s-lip"><option value="-150">Earlier</option><option value="0">Normal</option><option value="150">A little later</option><option value="300">Later</option></select></label>
  <button id="try">Hear the voice</button>
  <label>Colours<select id="s-theme"><option value="">Same as my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
  <label>Your level<select id="s-level"><option value="">Not set</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select></label>
@@ -54,6 +55,6 @@
 <dialog id="chkD" aria-labelledby="h-chk"><h2 id="h-chk">Test everything</h2><p>When you see "Speak now", say: <b>Hello, how are you today?</b></p><div id="cout"></div>
  <div class="row gap"><button class="main" id="cgo">Start the test</button><button id="ccopy" hidden>Copy the result</button><button data-close>Close</button></div></dialog>
 <noscript>This page needs JavaScript.</noscript>
-<script type="module" src="js/app.js?v=10"></script>
+<script type="module" src="js/app.js?v=11"></script>
 </body>
 </html>

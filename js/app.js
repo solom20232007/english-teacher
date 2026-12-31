@@ -1,6 +1,6 @@
 import {ai} from './ai.js?v=6';
-import {tts,recd,voices} from './voice.js?v=6';
-import {face} from './face.js?v=2';
+import {tts,recd,voices} from './voice.js?v=7';
+import {face} from './face.js?v=3';
 import {LESSONS} from './lessons.js';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const LV=['A1','A2','B1','B2','C1'],LVN={A1:'Beginner',A2:'Elementary',B1:'Intermediate',B2:'Upper intermediate',C1:'Advanced'};
@@ -10,7 +10,7 @@ const SC=[['airport','At the airport','an airline check-in agent','Good morning!
 const SEN={A1:['I live in Egypt with my family.','Can I have a glass of water, please?','What time does the shop open?','She works in a big office.'],A2:['I went to the market yesterday morning.','Could you speak a little more slowly, please?','I am going to visit my brother next week.','This phone is better than my old one.'],B1:['I have been working here for three years.','If it rains tomorrow, we will stay at home.','Could you tell me where the station is?','I would rather take the train than drive.'],B2:['I wish I had started learning English earlier.','It depends on how much time we have left.','Although it was expensive, it was worth the money.','The report should have been finished by Thursday.'],C1:['Had I known about the delay, I would have changed the meeting.','What struck me most was how carefully they had prepared.']};
 
 /* ---------- saved data: this browser only ---------- */
-const DB='aiteacher.data',P0={level:'',teacher:'maya',voice:'',rate:1,mic:'',theme:'',auto:true,hands:true,memory:'',homework:'',focus:'',opener:'',days:[],lessons:{}};
+const DB='aiteacher.data',P0={level:'',teacher:'maya',voice:'',rate:1,mic:'',lip:0,theme:'',auto:true,hands:true,memory:'',homework:'',focus:'',opener:'',days:[],lessons:{}};
 const E0=()=>({v:1,p:structuredClone(P0),mist:[],words:[],sess:[]});
 const clean=d=>({v:1,p:{...structuredClone(P0),...(d?.p&&typeof d.p==='object'?d.p:{})},mist:Array.isArray(d?.mist)?d.mist:[],words:Array.isArray(d?.words)?d.words:[],sess:Array.isArray(d?.sess)?d.sess.filter(s=>Array.isArray(s?.msgs)):[]});
 let D=E0();try{const r=localStorage.getItem(DB);if(r)D=clean(JSON.parse(r))}catch{}
@@ -28,11 +28,11 @@ const still=matchMedia('(prefers-reduced-motion:reduce)');
 let live=false;
 const whoIs=()=>{$('whoN').textContent=T();$('whoL').textContent=P.level?`${P.level} ${LVN[P.level].toLowerCase()}`:'Level not set';if(P.theme)document.documentElement.dataset.theme=P.theme;else delete document.documentElement.dataset.theme};
 async function showFace(){whoIs();$('still').src='img/'+P.teacher+'.jpg';try{if(!live){face.init($('face'));live=true;requestAnimationFrame(loop)}await face.load(P.teacher)}catch(e){console.warn(e);$('face').hidden=true}}
-let drawn=0;function loop(t){requestAnimationFrame(loop);if(t-drawn<(say?30:45))return;drawn=t;face.update(t,{mode,mood,say,cps,still:still.matches})}
+let drawn=0;function loop(t){requestAnimationFrame(loop);if(t-drawn<(say?30:45))return;drawn=t;face.update(t,{mode,mood,say:say&&{...say,at:say.at+(+P.lip||0)},cps,still:still.matches})}
 function setMode(m){mode=m;$('stage').dataset.mode=m;whoIs();$('status').textContent={idle:cur||les?.step==='speak'?'Your turn':'Ready',listen:'Listening',think:T()+' is thinking…',talk:T()+' is speaking'}[m];$('hushB').hidden=m!=='talk'}
 tts.online((t,v,o)=>ai.has()?ai.voice(t,v,o):Promise.reject({code:'setup'}));
 if(tts){tts.onState(({state})=>{if(state==='speaking'){say??={text:pend,ms:0,at:performance.now()};setMode('talk')}else if(state==='idle'){say=null;if(mode==='talk')setMode(busy?'think':'idle')}});
- tts.onPosition(({ms,ci,cps:c})=>{if(c)cps=c;if(ci!==undefined)ms=ci/cps*1000;say={text:pend,ms,at:performance.now()}})}
+ tts.onPosition(({ms,ci,cps:c,amp})=>{if(c)cps=c;if(ci!==undefined)ms=ci/cps*1000;say={text:pend,ms,at:performance.now(),amp}})}
 let told=false;
 async function speak(text,{rate,next}={}){if(!text)return;const my=++turn;rate??=P.rate;if(!tts){note('This browser has no voice. Read the answer on the screen.');return}
  pend=text;cps=14*rate;try{const r=await tts.speak(text,{voice:P.voice,rate,teacher:P.teacher});if(my===turn&&r.voice!=='Gemini'&&tts.limited()&&!told&&(told=true))note('The free limit of the natural voice is used up for now, so I use the computer voice.');if(next&&my===turn)handsFree(my);return r}
@@ -211,12 +211,12 @@ $('mic').onclick=()=>listen();$('cancelMic').onclick=()=>recd?.stop(true);$('hus
 $('simple').onclick=()=>reply('Please say that again in simpler words.',null,true);$('idea').onclick=()=>reply("I'm not sure what to say. Please give me two example answers.",null,true);
 document.addEventListener('keydown',e=>{if(e.code==='Space'&&!e.repeat&&!$('dock').hidden&&!document.querySelector('dialog[open]')&&!e.target.closest('button,textarea,select,input,summary,a')){e.preventDefault();listen()}});
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
-const S={teacher:'value',mic:'value',theme:'value',voice:'value',rate:'value',level:'value',auto:'checked',hands:'checked'};
+const S={teacher:'value',lip:'value',mic:'value',theme:'value',voice:'value',rate:'value',level:'value',auto:'checked',hands:'checked'};
 const fillV=()=>{const v=voices();$('s-voice').innerHTML='<option value="">Natural voice (Gemini)</option>'+v.map(x=>`<option value="${esc(x.name)}">${esc(x.name.replace(/^Microsoft /,''))} (${esc(x.lang)})</option>`).join('');$('s-voice').value=v.some(x=>x.name===P.voice)?P.voice:''};
 if(window.speechSynthesis)speechSynthesis.onvoiceschanged=fillV;
 async function mics(){let l=[];try{l=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='audioinput'&&d.deviceId&&d.label&&!/^(default|communications)$/.test(d.deviceId))}catch{}$('s-mic').innerHTML='<option value="">The one Windows uses</option>'+l.map(d=>`<option value="${esc(d.deviceId)}">${esc(d.label)}</option>`).join('');$('s-mic').value=l.some(d=>d.deviceId===P.mic)?P.mic:''}
 $('openSet').onclick=async()=>{await dropMic();hush();await mics();for(const k in S)$('s-'+k)[S[k]]=P[k];fillV();await mics();$('setMsg').textContent='';$('ml').hidden=!ai.has();$('setD').showModal();if(ai.has())try{const l=await ai.models();$('s-model').innerHTML=l.map(m=>`<option>${esc(m)}</option>`).join('');$('s-model').value=ai.model()}catch(e){$('ml').hidden=true}};
-for(const k in S)$('s-'+k).onchange=e=>{P[k]=k==='rate'?+e.target.value:e.target[S[k]];if(k==='voice')tts.retry();if(k==='teacher'){P.voice='';$('s-voice').value=P.voice;showFace()}save();whoIs();if(!cur&&!les)go(view)};
+for(const k in S)$('s-'+k).onchange=e=>{P[k]=k==='rate'||k==='lip'?+e.target.value:e.target[S[k]];if(k==='voice')tts.retry();if(k==='teacher'){P.voice='';$('s-voice').value=P.voice;showFace()}save();whoIs();if(!cur&&!les)go(view)};
 $('s-model').onchange=e=>ai.use(e.target.value);$('try').onclick=()=>speak(`Hi, I'm ${T()}. Shall we talk?`);
 function openKey(){for(const d of document.querySelectorAll('dialog[open]'))d.close();$('keyMsg').textContent=ai.has()?'A key is saved. Paste a new one to change it.':'';$('key').value='';$('keyD').showModal()}
 $('openKey').onclick=openKey;$('keyGo').onclick=async()=>{const b=$('keyGo');b.disabled=true;$('keyMsg').textContent='Connecting…';try{const m=await ai.connect($('key').value);$('key').value='';$('keyMsg').textContent=`Connected. Your teacher is ready (${m}).`;setTimeout(()=>$('keyD').open&&$('keyD').close(),1400)}catch(e){$('keyMsg').textContent=(e.code==='setup'?'Paste your key first.':etxt(e))+(e.detail?' ('+e.detail.slice(0,140)+')':'')}finally{b.disabled=false}};
@@ -227,9 +227,9 @@ let sure=0;$('wipe').onclick=()=>{if(Date.now()-sure>5000){sure=Date.now();$('se
 /* self test */
 let rep='';const line=(ok,t,x)=>{const d=document.createElement('div');d.innerHTML=`<b class="${ok?'ok':'no'}" style="text-decoration:none">${ok?'Works':'Problem'}</b> ${esc(t)}`;$('cout').append(d);rep+=(ok?'OK ':'FAIL ')+x+'\n'};
 $('openChk').onclick=()=>{$('setD').close();$('cout').replaceChildren();$('ccopy').hidden=true;$('chkD').showModal()};$('chkD').onclose=()=>recd?.on&&recd.stop(true);$('ccopy').onclick=()=>navigator.clipboard.writeText(rep).then(()=>$('ccopy').textContent='Copied',()=>{});
-$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web7 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
+$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web8 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
  b.textContent='Testing Gemini…';const t=performance.now();try{await ai.ask('',[{me:true,t:'Say hello in five words.'}]);const n=((performance.now()-t)/1000).toFixed(1);line(true,`Gemini answered in ${n} seconds (${ai.model()}).`,`ai ${ai.model()} ${n}s [${ai.trace()}]`)}catch(e){line(false,etxt(e),'ai '+ecode(e)+' ['+ai.trace()+']')}
- b.textContent='Listen…';if(tts)try{pend='Hello! Can you hear me?';const r=await tts.speak(pend,{voice:P.voice,rate:P.rate,teacher:P.teacher});line(true,`Voice: ${r.voice||'default'}.`,'tts '+r.voice+(tts.log()?' after '+tts.log():''))}catch(e){line(false,e.code==='limit'?'The free voice limit is used up for now.':'No voice could play.','tts '+e.code+' n='+voices().length+' '+(e.detail||''))}else line(false,'This browser has no voices.','tts none');
+ b.textContent='Listen…';if(tts)try{pend='Hello! Can you hear me?';const r=await tts.speak(pend,{voice:P.voice,rate:P.rate,teacher:P.teacher});line(true,`Voice: ${r.voice||'default'}.${r.voice!=='Gemini'&&/net:/.test(tts.log())?(tts.limited()?' The natural voice reached its free limit for now.':' The natural voice did not answer.'):''}`,'tts '+r.voice+(tts.log()?' after '+tts.log():''))}catch(e){line(false,e.code==='limit'?'The free voice limit is used up for now.':'No voice could play.','tts '+e.code+' n='+voices().length+' '+(e.detail||''))}else line(false,'This browser has no voices.','tts none');
  if(recd)try{const go=async(soft,t)=>{b.textContent='Speak now';const lv=document.createElement('div');lv.className='speaknow';lv.innerHTML=`<b>${t}</b> Hello, how are you today?<i></i>`;$('cout').append(lv);lv.scrollIntoView({block:'nearest'});try{return await recd.start({soft,device:P.mic,noSpeech:9000,max:14000,onLevel:l=>lv.style.setProperty('--v',Math.round(l*100)+'%')})}finally{lv.remove()}};
   let o=await go(false,'Speak now'),two='';if(o&&o.silent&&!o.dropped){two=' first '+o.peak.toFixed(4);const p=await go(true,'Please say it once more');if(p&&!p.silent)recd.soft=true;o=p||o}
   if(o&&!o.dropped){const lvl=Math.round(Math.min(1,Math.sqrt(o.peak)*2.6)*100);line(!o.silent,o.silent?(o.peak<.0006?'No sound at all came from the microphone. Choose another microphone in Settings, or check it in Windows, Sound, Input':'The microphone is too quiet. Raise its volume in Windows, Sound, Input, or choose another one in Settings')+` (${o.label}, level ${lvl}).`:`The microphone heard you (${o.label}, level ${lvl}).`,`mic peak=${o.peak.toFixed(4)}${two} spoke=${Math.round(o.spoke)} ${o.label}`);

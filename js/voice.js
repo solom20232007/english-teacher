@@ -9,13 +9,18 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const has=!!(syn&&window.SpeechSynthesisUtterance),MUTE='aiteacher.mute';
 const muted=v=>{try{if(v===undefined)return Date.now()-(+localStorage.getItem(MUTE)||0)<14*864e5;v?localStorage.setItem(MUTE,Date.now()):localStorage.removeItem(MUTE)}catch{return false}};
 let good=null,dead=!has||muted(),net=null,log=[];
+// How far along the text is the voice? Letters count 1, pauses at commas and full stops count more.
+const SPEED='aiteacher.speed';let speeds={};try{speeds=JSON.parse(localStorage.getItem(SPEED)||'{}')}catch{}
+const track=t=>{const c=[0];for(const x of t)c.push(c.at(-1)+(/[.!?]/.test(x)?7:/[,;:]/.test(x)?4:/\d/.test(x)?3:1));const total=c.at(-1);return{total,at:u=>{let a=0,b=c.length-1;while(b-a>1){const m=a+b>>1;c[m]<=u?a=m:b=m}return Math.min(t.length,a+Math.max(0,Math.min(1,(u-c[a])/(c[a+1]-c[a]||1))))},of:i=>c[Math.max(0,Math.min(c.length-1,Math.floor(i)))]}};
+// real speed of each voice, measured every time it finishes
+const speedOf=(n,d)=>speeds[n]||d,learn=(n,units,sec)=>{const v=units/sec;if(units<22||!(v>5&&v<40))return;speeds[n]=speeds[n]?speeds[n]*.4+v*.6:v;try{localStorage.setItem(SPEED,JSON.stringify(speeds))}catch{}};
 // speak one sentence with one browser voice (null = whatever the browser picks)
 const one=(p,v,rate,my,st)=>new Promise(res=>{if(my!==tok)return res('stopped');
- const u=window.__u=new SpeechSynthesisUtterance(p.t);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=rate;let on=0,quiet=0,over=false;const born=performance.now(),max=p.t.length/8/rate*1000+6000;
- const end=(x,why)=>{if(over)return;over=true;clearInterval(iv);if(my===tok)stopCur=null;if(x==='silent')log.push((v?.name||'default')+': '+why);res(x)};stopCur=()=>end('stopped');
- u.onstart=()=>{if(over)return;on=performance.now();if(!st.t0){st.t0=on;sf({state:'speaking'});pf({ms:0})}pf({ci:p.at})};
- u.onboundary=e=>{if(!over)pf({ci:p.at+e.charIndex})};
- u.onend=()=>end(on?'ok':'silent','ended early');u.onerror=e=>end(on?'ok':'silent',e.error||'error');
+ const u=window.__u=new SpeechSynthesisUtterance(p.t);if(v){u.voice=v;u.lang=v.lang}else u.lang='en-US';u.rate=rate;let on=0,quiet=0,over=false,a0=0,u0=0;const tr=track(p.t),id=(v?.name||'default')+'@'+rate,sp=speedOf(id,(v&&!v.localService?13:15)*rate),lag=v&&!v.localService?140:0,tick=()=>{const c=tr.at(Math.min(tr.total,u0+Math.max(0,performance.now()-a0-lag)/1000*sp));pf({ci:p.at+c,cps:sp})};let ck;const born=performance.now(),max=p.t.length/8/rate*1000+6000;
+ const end=(x,why)=>{if(over)return;over=true;clearInterval(iv);clearInterval(ck);if(my===tok)stopCur=null;if(x==='silent')log.push((v?.name||'default')+': '+why);res(x)};stopCur=()=>end('stopped');
+ u.onstart=()=>{if(over)return;on=performance.now();if(!st.t0){st.t0=on;sf({state:'speaking'})}a0=on;u0=0;tick();ck=setInterval(tick,50)};
+ u.onboundary=e=>{if(!over&&on&&e.charIndex>0){a0=performance.now()-lag;u0=tr.of(e.charIndex)}};
+ u.onend=()=>{if(on&&!over)learn(id,tr.total,(performance.now()-on)/1000);end(on?'ok':'silent','ended early')};u.onerror=e=>end(on?'ok':'silent',e.error||'error');
  // some voices never report the end, so watch the engine as well
  const iv=setInterval(()=>{const n=performance.now();if(!on&&n-born>4500)return end('silent','no start');if(on&&n-on>max)return end('ok');if(on&&!syn.speaking&&!syn.pending){if(++quiet>4)end('ok')}else quiet=0},200);
  syn.resume();syn.speak(u)});
@@ -39,18 +44,19 @@ let ac=null,limited=0;
 async function netSpeak(text,{rate,teacher},my){
  const name=teacher==='adam'?'Charon':'Leda',k=name+rate+'|'+text;
  ac??=new AudioContext({sampleRate:24000});if(ac.state!=='running')await Promise.race([ac.resume(),wait(1500)]);if(ac.state!=='running')throw{code:'play',detail:'sound is blocked until you click the page'};
+ const tr=track(text),id='Gemini '+name+'@'+rate,sp=speedOf(id,rate<.8?11:rate<.95?13:15.5),an=ac.createAnalyser(),dl=ac.createDelay(1),late=Math.min(.8,ac.outputLatency||ac.baseLatency||0),wv=new Float32Array(1024);let top=.02;an.fftSize=1024;dl.delayTime.value=late;dl.connect(an);
  const ctl=new AbortController(),src=new Set();let next=0,begun=0,total=0,ended=false,iv,stopIt;const stopped=new Promise((_,no)=>stopIt=()=>no({code:'stopped'}));stopped.catch(()=>{});
  stopCur=()=>{ctl.abort();for(const x of src)try{x.stop()}catch{}stopIt()};
  const play=u=>{if(my!==tok)return;const n=u.length>>1,b=ac.createBuffer(1,n,24000),c=b.getChannelData(0),v=new DataView(u.buffer,u.byteOffset,n*2);for(let i=0;i<n;i++)c[i]=v.getInt16(i*2,true)/32768;
-  const x=ac.createBufferSource();x.buffer=b;x.connect(ac.destination);src.add(x);x.onended=()=>src.delete(x);const now=ac.currentTime;
-  if(!begun){next=now+.22;begun=next;sf({state:'speaking'});pf({ms:0});iv=setInterval(()=>{const len=ended?total:Math.max(total,text.length/15/(rate<.8?.75:1)),at=Math.max(0,ac.currentTime-begun);pf({ci:Math.min(1,at/len)*text.length,cps:text.length/len})},90)}
+  const x=ac.createBufferSource();x.buffer=b;x.connect(ac.destination);x.connect(dl);src.add(x);x.onended=()=>src.delete(x);const now=ac.currentTime;
+  if(!begun){next=now+.22;begun=next;sf({state:'speaking'});iv=setInterval(()=>{const at=Math.max(0,ac.currentTime-begun-late),k=ended?tr.total/total:sp;an.getFloatTimeDomainData(wv);let q=0;for(const x of wv)q+=x*x;q=Math.sqrt(q/wv.length);top=Math.max(top*.997,q);pf({ci:tr.at(Math.min(tr.total,at*k)),cps:k,amp:q/top})},40)}
   else if(next<now+.02){begun+=now+.15-next;next=now+.15}
   x.start(next);next+=b.duration;total+=b.duration};
  try{
   const old=await saved(k);if(my!==tok)throw{code:'stopped'};
   if(old)play(new Uint8Array(await old.arrayBuffer()).slice(44));
   else{let any=false;const b=await Promise.race([net(text,name,{rate,signal:ctl.signal,onPcm:u=>{any=true;play(u)}}),stopped]);if(!any)play(new Uint8Array(await b.arrayBuffer()).slice(44));keep(k,b)}
-  ended=true;await Promise.race([wait(Math.max(0,(next-ac.currentTime)*1000)+60),stopped]);return{playedMs:total*1000,voice:'Gemini'}}
+  ended=true;learn(id,tr.total,total);await Promise.race([wait(Math.max(0,(next+late-ac.currentTime)*1000)+60),stopped]);return{playedMs:total*1000,voice:'Gemini'}}
  catch(e){if(e?.got&&begun&&my===tok){ended=true;await Promise.race([wait(Math.max(0,(next-ac.currentTime)*1000)),stopped]);return{playedMs:total*1000,voice:'Gemini'}}if(e?.code==='limit')limited=Date.now();throw e?.code==='cancelled'?{code:'stopped'}:e}
  finally{clearInterval(iv);if(my===tok)stopCur=null}}
 const tts={
