@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>My English Teacher</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="Speak English with an animated teacher. Open conversations, corrections after every sentence, and grammar lessons from A1 to B2.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://generativelanguage.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="img/icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1c5f63">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+ <h1>My English Teacher</h1>
+ <nav id="nav"><button data-v="talk">Talk</button><button data-v="grammar">Grammar</button><button data-v="practice">Practice</button><button data-v="progress">Progress</button></nav>
+ <button id="openSet">Settings</button>
+</header>
+<main>
+ <section id="stage" aria-label="Your teacher"><img id="still" src="img/maya.jpg" alt=""><div id="face"></div>
+  <div id="status" role="status">Ready</div><button id="hushB" hidden>Stop talking</button></section>
+ <section id="side">
+  <div id="pane"><div id="talk"></div><div id="grammar" hidden></div><div id="practice" hidden></div><div id="progress" hidden></div></div>
+  <div id="dock" hidden>
+   <form id="f"><button type="button" id="mic" aria-label="Speak" title="Speak (space bar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+   <textarea id="draft" rows="1" aria-label="Type in English" placeholder="Or type here"></textarea><button class="main" id="send">Send</button></form>
+   <div class="row"><p id="note"></p><button class="link" id="cancelMic" hidden>Cancel</button><span id="tools" class="row"><button class="link" id="simple">Explain simpler</button><button class="link" id="idea">Give me an idea</button><button class="link" id="end">Finish</button></span></div>
+  </div>
+ </section>
+</main>
+<dialog id="setD" aria-labelledby="h-set"><h2 id="h-set">Settings</h2>
+ <label>Teacher<select id="s-teacher"><option value="maya">Maya</option><option value="adam">Adam</option></select></label>
+ <label>Voice<select id="s-voice"></select></label>
+ <label>Speaking speed<select id="s-rate"><option value="0.75">Slow</option><option value="0.88">A little slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
+ <button id="try">Hear the voice</button>
+ <label>Your level<select id="s-level"><option value="">Not set</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select></label>
+ <label class="c"><input type="checkbox" id="s-auto"> Send when I stop speaking</label>
+ <label class="c"><input type="checkbox" id="s-hands"> Open the microphone after the teacher speaks</label>
+ <label id="ml">Gemini model<select id="s-model"></select></label>
+ <div class="row gap"><button id="openKey">Gemini key</button><button id="openChk">Test everything</button></div>
+ <h3>Your data</h3><p class="small">Everything is saved in this browser only.</p>
+ <div class="row gap"><button id="exp">Save a backup</button><button id="imp">Open a backup</button><input type="file" id="impF" accept="application/json" hidden><button id="wipe">Delete my data</button></div>
+ <p id="setMsg" role="status" class="small"></p><button class="main wide" data-close>Done</button></dialog>
+<dialog id="keyD" aria-labelledby="h-key"><h2 id="h-key">Connect your teacher</h2>
+ <p>Your teacher uses Google Gemini. You need a free key. You do this once.</p>
+ <ol><li>Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</li><li>Press "Create API key" and copy it.</li><li>Paste it here.</li></ol>
+ <label>Your key<input id="key" type="password" autocomplete="off" spellcheck="false"></label>
+ <button class="main wide" id="keyGo">Connect</button><p id="keyMsg" role="status"></p>
+ <p class="small">The key is saved in this browser, and is sent only to Google. With a free key, Google may use what you say to improve its products, so don't share private information.</p>
+ <button class="wide" data-close>Close</button></dialog>
+<dialog id="chkD" aria-labelledby="h-chk"><h2 id="h-chk">Test everything</h2><p>When you see "Speak now", say: <b>Hello, how are you today?</b></p><div id="cout"></div>
+ <div class="row gap"><button class="main" id="cgo">Start the test</button><button id="ccopy" hidden>Copy the result</button><button data-close>Close</button></div></dialog>
+<noscript>This page needs JavaScript.</noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
