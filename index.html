@@ -7,16 +7,18 @@
 <meta name="description" content="Speak English with an animated teacher. Open conversations, corrections after every sentence, and grammar lessons from A1 to B2.">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="img/icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1c5f63">
-<link rel="stylesheet" href="style.css?v=3">
+<script src="js/theme.js"></script>
+<link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 <header>
  <h1>My English Teacher</h1>
- <nav id="nav"><button data-v="talk">Talk</button><button data-v="grammar">Grammar</button><button data-v="practice">Practice</button><button data-v="progress">Progress</button></nav>
+ <nav id="nav" aria-label="Learning areas"><button data-v="talk">Talk</button><button data-v="grammar">Grammar</button><button data-v="practice">Practice</button><button data-v="progress">Progress</button></nav>
  <button id="openSet">Settings</button>
 </header>
 <main>
- <section id="stage" aria-label="Your teacher"><img id="still" src="img/maya.jpg" alt=""><div id="face"></div>
+ <section id="stage" aria-label="Your teacher"><img id="still" src="img/maya.jpg" alt=""><div id="face" aria-hidden="true"></div>
+  <div id="who"><b id="whoN">Maya</b><span id="whoL"></span></div>
   <div id="status" role="status">Ready</div><button id="hushB" hidden>Stop talking</button></section>
  <section id="side">
   <div id="pane"><div id="talk"></div><div id="grammar" hidden></div><div id="practice" hidden></div><div id="progress" hidden></div></div>
@@ -32,6 +34,7 @@
  <label>Voice<select id="s-voice"></select></label>
  <label>Speaking speed<select id="s-rate"><option value="0.75">Slow</option><option value="0.88">A little slow</option><option value="1">Normal</option><option value="1.15">Fast</option></select></label>
  <button id="try">Hear the voice</button>
+ <label>Colours<select id="s-theme"><option value="">Same as my computer</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
  <label>Your level<select id="s-level"><option value="">Not set</option><option>A1</option><option>A2</option><option>B1</option><option>B2</option><option>C1</option></select></label>
  <label class="c"><input type="checkbox" id="s-auto"> Send when I stop speaking</label>
  <label class="c"><input type="checkbox" id="s-hands"> Open the microphone after the teacher speaks</label>
@@ -50,6 +53,6 @@
 <dialog id="chkD" aria-labelledby="h-chk"><h2 id="h-chk">Test everything</h2><p>When you see "Speak now", say: <b>Hello, how are you today?</b></p><div id="cout"></div>
  <div class="row gap"><button class="main" id="cgo">Start the test</button><button id="ccopy" hidden>Copy the result</button><button data-close>Close</button></div></dialog>
 <noscript>This page needs JavaScript.</noscript>
-<script type="module" src="js/app.js?v=4"></script>
+<script type="module" src="js/app.js?v=8"></script>
 </body>
 </html>

@@ -38,6 +38,8 @@ async function attempt(m,req,o,whole){
  finally{clearTimeout(tm);o.signal?.removeEventListener('abort',stop)}}
 
 // ask(system, turns, {audio, onText, signal}): turns are {me:true|false, t}
+// English only: drop any Arabic letters the model writes by mistake
+const AR=/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFC]+(?:[ \t]+[\u0600-\u06FF]+)*[ \t]*/g,english=s=>s.replace(AR,'');
 async function ask(system,turns,o={}){
  if(!key)throw err('setup');
  const c=turns.map(x=>({role:x.me?'user':'model',parts:[{text:x.t}]}));if(c[0]?.role==='model')c.unshift({role:'user',parts:[{text:'Hello!'}]});
@@ -52,8 +54,8 @@ async function ask(system,turns,o={}){
   const next=async()=>{clearTimeout(tm);if(over||won||starting||tried.length>=4)return check();starting=true;
    let m=tried.length?null:active||model;if(!m){try{list??=await models()}catch{}m=choose(list||[],tried)}starting=false;if(over||won)return;if(!m)return check();
    tried.push(m);const c=new AbortController();live.set(m,c);tm=setTimeout(next,o.audio?8000:6000);
-   once(m,req,{signal:c.signal,onText:t=>{if(over||won&&won!==m)return;if(!won){won=m;clearTimeout(tm);trace.push(m+' started '+sec());for(const[k,x]of live)if(k!==m){x.abort();trace.push(k+' too slow')}}o.onText?.(t)}})
-   .then(t=>{if(over||won&&won!==m)return;if(m!==(active||model)){active=m;ai.onSwitch?.(m)}if(tried[0]!==m||active){model=m;active='';ls.set(MODEL,m)}finish(done,t)},
+   once(m,req,{signal:c.signal,onText:t=>{if(over||won&&won!==m)return;if(!won){won=m;clearTimeout(tm);trace.push(m+' started '+sec());for(const[k,x]of live)if(k!==m){x.abort();trace.push(k+' too slow')}}o.onText?.(english(t))}})
+   .then(t=>{if(over||won&&won!==m)return;if(m!==(active||model)){active=m;ai.onSwitch?.(m)}if(tried[0]!==m||active){model=m;active='';ls.set(MODEL,m)}finish(done,english(t))},
     e=>{live.delete(m);if(over||won&&won!==m)return;trace.push(m+' '+e.code+' '+sec());first??=e;if(['key','setup','bad'].includes(e.code)&&!live.size)return finish(fail,e);if(won===m)won=null;next()})};
   const check=async()=>{if(over||won||starting||live.size)return;const e=first||err('model');
    if(e.code!=='offline'&&e.code!=='cut')return finish(fail,e);

@@ -7,7 +7,7 @@ function best(t){const v=voices(),k=t==='adam'?man:x=>WOMAN.test(x.name)&&!man(x
  const c=v.filter(k).sort((a,b)=>rank(b)-rank(a));return c[0]||v[0]||null}
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const has=!!(syn&&window.SpeechSynthesisUtterance),MUTE='aiteacher.mute';
-const muted=v=>{try{if(v===undefined)return Date.now()-(+localStorage.getItem(MUTE)||0)<864e5;v?localStorage.setItem(MUTE,Date.now()):localStorage.removeItem(MUTE)}catch{return false}};
+const muted=v=>{try{if(v===undefined)return Date.now()-(+localStorage.getItem(MUTE)||0)<14*864e5;v?localStorage.setItem(MUTE,Date.now()):localStorage.removeItem(MUTE)}catch{return false}};
 let good=null,dead=!has||muted(),net=null,log=[];
 // speak one sentence with one browser voice (null = whatever the browser picks)
 const one=(p,v,rate,my,st)=>new Promise(res=>{if(my!==tok)return res('stopped');
