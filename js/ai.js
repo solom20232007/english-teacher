@@ -67,14 +67,27 @@ const TTS=['gemini-3.8-flash-tts','gemini-3.8-flash-lite-tts','gemini-3.1-flash-
 const b64=s=>{const b=atob(s.replace(/-/g,'+').replace(/_/g,'/')),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u};
 const wav=u=>{if(u[0]===82&&u[1]===73&&u[2]===70)return new Blob([u],{type:'audio/wav'});const h=new DataView(new ArrayBuffer(44)),t=(p,x)=>[...x].forEach((c,i)=>h.setUint8(p+i,c.charCodeAt(0)));t(0,'RIFF');h.setUint32(4,36+u.length,true);t(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,24000,true);h.setUint32(28,48000,true);h.setUint16(32,2,true);h.setUint16(34,16,true);t(36,'data');h.setUint32(40,u.length,true);return new Blob([h,u],{type:'audio/wav'})};
 const sound=x=>{if(!x||typeof x!=='object')return null;if(typeof x.data==='string'&&x.data.length>200&&(x.type==='audio'||/^audio/.test(x.mimeType||x.mime_type||'')))return x.data;for(const v of Object.values(x)){const d=sound(v);if(d)return d}return null};
-async function voice(text,name){
+const STYLE=r=>r<=.72?'speaking very slowly and clearly, warm and patient':r<.95?'speaking a little slowly and clearly, warm and friendly':r>1.05?'friendly and lively, a little fast':'warm and friendly, natural conversational pace';
+const join=a=>{const o=new Uint8Array(a.reduce((n,x)=>n+x.length,0));let p=0;for(const x of a){o.set(x,p);p+=x.length}return o};
+// reads the streamed answer and hands over sound as it arrives
+async function voiceStream(m,body,ctl,onPcm,arm){
+ const res=await send('interactions',{...body,stream:true},ctl.signal);if(!res.ok)throw await readErr(res);
+ const rd=res.body.getReader(),dec=new TextDecoder(),all=[];let buf='',whole=null,odd=null;
+ for(;;){const{done,value}=await rd.read();if(value)arm();buf+=done?dec.decode():dec.decode(value,{stream:true});const L=buf.split(/\r?\n/);buf=done?'':L.pop();
+  for(const l of L){const t=l.startsWith('data:')?l.slice(5).trim():l.trim();if(t[0]!=='{')continue;let x;try{x=JSON.parse(t)}catch{continue}if(x.error)throw err('busy',{detail:String(x.error.message||'').slice(0,200)});
+   const d=x.delta;if(d&&typeof d.data==='string'&&(d.type==='audio'||/^audio/.test(d.mime_type||''))){let u=b64(d.data);if(!all.length&&u[0]===82&&u[1]===73&&u[2]===70)u=u.slice(44);if(odd!==null){u=join([Uint8Array.of(odd),u]);odd=null}if(u.length%2){odd=u[u.length-1];u=u.slice(0,-1)}if(u.length){all.push(u);onPcm?.(u)}}
+   else whole??=sound(x)}
+  if(done)break}
+ if(all.length)return wav(join(all));if(whole)return wav(b64(whole));throw err('empty',{detail:'no audio'})}
+async function voice(text,name,{rate=1,onPcm,signal}={}){
  if(!key)throw err('setup');let first=null;
- for(;ttsAt<TTS.length;ttsAt++){const m=TTS[ttsAt];
-  for(const old of[false,true]){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),15000);
-   try{const res=await send(old?`models/${m}:generateContent`:'interactions',old?{contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:name}}}}}:{model:m,input:[{type:'user_input',content:[{type:'text',text}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:name}]}},ctl.signal);
+ for(;ttsAt<TTS.length;ttsAt++){const m=TTS[ttsAt],base={model:m,input:[{type:'user_input',content:[{type:'text',text,annotations:[{type:'speech_metadata',style:STYLE(rate)}]}]}],response_format:{type:'audio'},generation_config:{speech_config:[{voice:name}]}},plainText={...base,input:[{type:'user_input',content:[{type:'text',text}]}]};
+  for(const how of['stream','plain','old']){const ctl=new AbortController();let tm,got=false;const arm=()=>{clearTimeout(tm);tm=setTimeout(()=>ctl.abort(),12000)},stop=()=>ctl.abort();signal?.addEventListener('abort',stop);arm();
+   try{if(how==='stream')return await voiceStream(m,base,ctl,u=>{got=true;onPcm?.(u)},arm);
+    const res=await send(how==='old'?`models/${m}:generateContent`:'interactions',how==='old'?{contents:[{parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:name}}}}}:plainText,ctl.signal);
     if(!res.ok)throw await readErr(res);const d=sound(await res.json());if(!d)throw err('empty',{detail:'no audio'});return wav(b64(d))}
-   catch(e){const x=e?.code&&typeof e.code==='string'?{model:m,...e}:err(ctl.signal.aborted?'slow':'busy',{model:m});first??=x;if(['key','offline','slow'].includes(x.code)){if(x.code==='slow')ttsAt=(ttsAt+1)%TTS.length;throw x}if(!['bad','model','empty'].includes(x.code))break}
-   finally{clearTimeout(tm)}}}
+   catch(e){if(signal?.aborted)throw err('cancelled');const x=e?.code&&typeof e.code==='string'?{model:m,...e}:err(ctl.signal.aborted?'slow':'cut',{model:m});first??=x;if(got||x.code==='key')throw{...x,got};if(x.code==='slow'){ttsAt=(ttsAt+1)%TTS.length;throw x}if(!['bad','model','empty','cut','offline'].includes(x.code))break}
+   finally{clearTimeout(tm);signal?.removeEventListener('abort',stop)}}}
  ttsAt=0;throw first}
 export const ai={voice,ask,askJson,models:async()=>list??=await models(),has:()=>!!key,model:()=>active||model,trace:()=>trace.join(', '),
  async connect(k){k=k.trim();if(!k)throw err('setup');const l=await models(k),m=choose(l);if(!m)throw err('model');const old=[key,model,active,list];key=k;list=l;model=m;active='';

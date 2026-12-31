@@ -68,7 +68,7 @@ function init(el){
  build();cv.addEventListener('webglcontextlost',e=>{e.preventDefault();lost=true});cv.addEventListener('webglcontextrestored',()=>{build();lost=false;if(want)load(want)});
  el.append(cv);new ResizeObserver(size).observe(el);size();
 }
-function size(){const d=Math.min(devicePixelRatio||1,2);cv.width=Math.max(1,box.clientWidth*d);cv.height=Math.max(1,box.clientHeight*d)}
+function size(){const d=Math.min(devicePixelRatio||1,1.5);cv.width=Math.max(1,box.clientWidth*d);cv.height=Math.max(1,box.clientHeight*d)}
 async function load(name){
  want=name;const f=FACES[name];
  if(!cache[name]){const im=new Image();im.src='img/'+name+'.jpg';await im.decode();const tx=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tx);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,im);
