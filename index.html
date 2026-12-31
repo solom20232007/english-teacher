@@ -8,7 +8,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self' blob:; connect-src 'self' https://generativelanguage.googleapis.com; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="icon" href="img/icon.png"><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1c5f63">
 <script src="js/theme.js"></script>
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header>
@@ -25,6 +25,7 @@
   <div id="dock" hidden>
    <form id="f"><button type="button" id="mic" aria-label="Speak" title="Speak (space bar)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
    <textarea id="draft" rows="1" aria-label="Type in English" placeholder="Or type here"></textarea><button class="main" id="send">Send</button></form>
+   <i id="lvl" hidden aria-hidden="true"></i>
    <div class="row"><p id="note"></p><button class="link" id="cancelMic" hidden>Cancel</button><span id="tools" class="row"><button class="link" id="simple">Explain simpler</button><button class="link" id="idea">Give me an idea</button><button class="link" id="end">Finish</button></span></div>
   </div>
  </section>
@@ -55,6 +56,6 @@
 <dialog id="chkD" aria-labelledby="h-chk"><h2 id="h-chk">Test everything</h2><p>When you see "Speak now", say: <b>Hello, how are you today?</b></p><div id="cout"></div>
  <div class="row gap"><button class="main" id="cgo">Start the test</button><button id="ccopy" hidden>Copy the result</button><button data-close>Close</button></div></dialog>
 <noscript>This page needs JavaScript.</noscript>
-<script type="module" src="js/app.js?v=11"></script>
+<script type="module" src="js/app.js?v=12"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import {ai} from './ai.js?v=6';
-import {tts,recd,voices} from './voice.js?v=7';
+import {tts,recd,voices} from './voice.js?v=8';
 import {face} from './face.js?v=3';
 import {LESSONS} from './lessons.js';
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -53,12 +53,12 @@ async function listen(cb=onVoice,btn=$('mic')){
  if(!recd){note('This browser cannot use the microphone. Please use Chrome or Edge.');return}
  if(recd.on){recd.stop();return}
  if(busy||!cb)return;if(!ai.has()){openKey();return}
- hush();btn.classList.add('on');$('cancelMic').hidden=false;setMode('listen');note(P.auto?'Speak now. I send it when you stop.':'Speak now. Press the microphone when you finish.');
- let o,e;try{o=await recd.start({auto:P.auto,device:P.mic,onLevel:l=>btn.style.setProperty('--l',l)})}catch(x){e=x}
- btn.classList.remove('on');btn.style.removeProperty('--l');$('cancelMic').hidden=true;if(mode==='listen')setMode('idle');
+ hush();btn.classList.add('on');$('cancelMic').hidden=$('lvl').hidden=false;setMode('listen');note(P.auto?'Speak now. I send it when you stop.':'Speak now. Press the microphone when you finish.');
+ let o,e;try{o=await recd.start({auto:P.auto,device:P.mic,onLevel:l=>{btn.style.setProperty('--l',l);$('lvl').style.setProperty('--v',Math.round(l*100)+'%')},onSwitch:()=>note('I did not hear you yet. Please say it again.')})}catch(x){e=x}
+ btn.classList.remove('on');btn.style.removeProperty('--l');$('cancelMic').hidden=$('lvl').hidden=true;if(mode==='listen')setMode('idle');
  if(e){note(etxt(e));cb.fail?.(etxt(e));return}
  if(!o||o.dropped){note('');return}
- if(o.silent){const m=o.peak<.0015?'No sound comes from the microphone. Check which microphone Windows uses.':'I did not hear you. Press the microphone and speak again.';note(m);cb.fail?.(m);return}
+ if(o.silent){const m=o.peak<.0006?'No sound comes from the microphone. Close other programs or tabs that use it, check the mute button, then try again.':`I did not hear you (level ${Math.round(Math.sqrt(o.peak)*260)} of 100). Press the microphone and speak again, a little louder.`;note(m);cb.fail?.(m);return}
  note('');cb(o.wav)}
 const dropMic=async()=>{if(recd?.on){recd.stop(true);for(let i=0;i<40&&recd.on;i++)await sleep(50)}};
 const NOTHING=/^[\s("'.]*(nothing|silence|inaudible|no speech)[\s)"'.]*$/i;
@@ -227,12 +227,13 @@ let sure=0;$('wipe').onclick=()=>{if(Date.now()-sure>5000){sure=Date.now();$('se
 /* self test */
 let rep='';const line=(ok,t,x)=>{const d=document.createElement('div');d.innerHTML=`<b class="${ok?'ok':'no'}" style="text-decoration:none">${ok?'Works':'Problem'}</b> ${esc(t)}`;$('cout').append(d);rep+=(ok?'OK ':'FAIL ')+x+'\n'};
 $('openChk').onclick=()=>{$('setD').close();$('cout').replaceChildren();$('ccopy').hidden=true;$('chkD').showModal()};$('chkD').onclose=()=>recd?.on&&recd.stop(true);$('ccopy').onclick=()=>navigator.clipboard.writeText(rep).then(()=>$('ccopy').textContent='Copied',()=>{});
-$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web8 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
+$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web9 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
  b.textContent='Testing Gemini…';const t=performance.now();try{await ai.ask('',[{me:true,t:'Say hello in five words.'}]);const n=((performance.now()-t)/1000).toFixed(1);line(true,`Gemini answered in ${n} seconds (${ai.model()}).`,`ai ${ai.model()} ${n}s [${ai.trace()}]`)}catch(e){line(false,etxt(e),'ai '+ecode(e)+' ['+ai.trace()+']')}
  b.textContent='Listen…';if(tts)try{pend='Hello! Can you hear me?';const r=await tts.speak(pend,{voice:P.voice,rate:P.rate,teacher:P.teacher});line(true,`Voice: ${r.voice||'default'}.${r.voice!=='Gemini'&&/net:/.test(tts.log())?(tts.limited()?' The natural voice reached its free limit for now.':' The natural voice did not answer.'):''}`,'tts '+r.voice+(tts.log()?' after '+tts.log():''))}catch(e){line(false,e.code==='limit'?'The free voice limit is used up for now.':'No voice could play.','tts '+e.code+' n='+voices().length+' '+(e.detail||''))}else line(false,'This browser has no voices.','tts none');
- if(recd)try{const go=async(soft,t)=>{b.textContent='Speak now';const lv=document.createElement('div');lv.className='speaknow';lv.innerHTML=`<b>${t}</b> Hello, how are you today?<i></i>`;$('cout').append(lv);lv.scrollIntoView({block:'nearest'});try{return await recd.start({soft,device:P.mic,noSpeech:9000,max:14000,onLevel:l=>lv.style.setProperty('--v',Math.round(l*100)+'%')})}finally{lv.remove()}};
-  let o=await go(false,'Speak now'),two='';if(o&&o.silent&&!o.dropped){two=' first '+o.peak.toFixed(4);const p=await go(true,'Please say it once more');if(p&&!p.silent)recd.soft=true;o=p||o}
-  if(o&&!o.dropped){const lvl=Math.round(Math.min(1,Math.sqrt(o.peak)*2.6)*100);line(!o.silent,o.silent?(o.peak<.0006?'No sound at all came from the microphone. Choose another microphone in Settings, or check it in Windows, Sound, Input':'The microphone is too quiet. Raise its volume in Windows, Sound, Input, or choose another one in Settings')+` (${o.label}, level ${lvl}).`:`The microphone heard you (${o.label}, level ${lvl}).`,`mic peak=${o.peak.toFixed(4)}${two} spoke=${Math.round(o.spoke)} ${o.label}`);
+ if(recd)try{b.textContent='Speak now';const lv=document.createElement('div');lv.className='speaknow';lv.innerHTML='<b>Speak now</b> Hello, how are you today?<i></i>';$('cout').append(lv);lv.scrollIntoView({block:'nearest'});let o,two='';
+  try{o=await recd.start({device:P.mic,max:14000,onLevel:l=>lv.style.setProperty('--v',Math.round(l*100)+'%'),onSwitch:r=>{two+=' '+(r.soft?'processed':'raw')+' silent '+r.peak.toFixed(5);lv.firstChild.textContent='Please say it once more'}})}finally{lv.remove()}
+  if(o)two+=' '+(o.soft?'processed':'raw');
+  if(o&&!o.dropped){const lvl=Math.round(Math.min(1,Math.sqrt(o.peak)*2.6)*100);line(!o.silent,o.silent?(o.peak<.0006?'No sound at all came from the microphone. Close other programs or tabs that use it, and check it in Windows, Sound, Input':'The microphone is too quiet. Raise its volume in Windows, Sound, Input, or choose another one in Settings')+` (${o.label}, level ${lvl}).`:`The microphone heard you (${o.label}, level ${lvl}).`,`mic peak=${o.peak.toFixed(4)}${two} spoke=${Math.round(o.spoke)} ${o.label}`);
    if(o.wav&&!o.silent&&ai.has()){b.textContent='Understanding…';try{const h=await ai.ask('',[{me:true,t:'Transcribe the audio exactly. Reply with the transcript only.'}],{audio:o.wav});line(true,'I understood: '+h.trim(),'heard '+h.trim())}catch(e){line(false,etxt(e),'heard '+ecode(e))}}}}
   catch(e){line(false,etxt(e),'mic '+e.code+' '+(e.detail||''))}
  busy=false;b.textContent='Test again';b.disabled=false;$('ccopy').hidden=false};
