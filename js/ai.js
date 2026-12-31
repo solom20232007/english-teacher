@@ -12,20 +12,29 @@ async function models(k=key){const r=await send('models?pageSize=1000',null,null
 const ORDER=[/^gemini-3\.8-flash$/,/^gemini-flash-latest$/,/^gemini-[\d.]+-flash$/,/^gemini-[\d.]+-flash-lite$/,/^gemini-flash-lite-latest$/,/flash/];
 const choose=(l,not=[])=>{for(const w of ORDER){const m=l.find(x=>w.test(x)&&!not.includes(x));if(m)return m}return null};
 
-// one try with one model; the answer streams in
+const nap=ms=>new Promise(r=>setTimeout(r,ms));
+// Some networks cut answers that arrive piece by piece. Then ask for the whole answer at once, and remember that.
+let plain=false;
 async function once(m,req,o){
+ if(plain)return attempt(m,req,o,true);
+ try{return await attempt(m,req,o,false)}
+ catch(e){if(e.code!=='offline'&&e.code!=='cut')throw e;await nap(700);if(o.signal?.aborted)throw err('cancelled');
+  const t=await attempt(m,req,o,true);plain=true;return t}}
+// one try with one model
+async function attempt(m,req,o,whole){
  const ctl=new AbortController(),stop=()=>ctl.abort();o.signal?.addEventListener('abort',stop);let slow=false,tm,full='';const arm=ms=>{clearTimeout(tm);tm=setTimeout(()=>{slow=true;ctl.abort()},ms)};
  try{arm(30000);
   const tries=/^gemini-2/.test(m)?[{thinkingBudget:0},null]:[{thinkingLevel:'minimal'},{thinkingLevel:'low'},null];let i=think[m]??0,r;
-  for(;;){const g={...req.generationConfig,...(tries[i]?{thinkingConfig:tries[i]}:{})};r=await send(`models/${m}:streamGenerateContent?alt=sse`,{...req,generationConfig:g},ctl.signal);
+  for(;;){const g={...req.generationConfig,...(tries[i]?{thinkingConfig:tries[i]}:{})};r=await send(`models/${m}:${whole?'generateContent':'streamGenerateContent?alt=sse'}`,{...req,generationConfig:g},ctl.signal);
    if(r.ok){think[m]=i;break}const e=await readErr(r);if(e.code==='bad'&&i<tries.length-1){i++;continue}throw e}
+  if(whole){const j=await r.json(),c=j.candidates?.[0];for(const p of c?.content?.parts||[])if(p.text&&!p.thought)full+=p.text;if(!full.trim())throw err('empty',{detail:c?.finishReason||j.promptFeedback?.blockReason||''});o.onText?.(full);return full}
   const rd=r.body.getReader(),dec=new TextDecoder();let buf='',why='';
   for(;;){const{done,value}=await rd.read();if(value)arm(30000);buf+=done?dec.decode():dec.decode(value,{stream:true});const L=buf.split(/\r?\n/);buf=done?'':L.pop();const was=full;
    for(const l of L){if(!l.startsWith('data:'))continue;let j;try{j=JSON.parse(l.slice(5))}catch{continue}if(j.error)throw err('busy',{status:j.error.code,detail:String(j.error.message||'').slice(0,300)});
     const c=j.candidates?.[0];why=c?.finishReason||j.promptFeedback?.blockReason||why;for(const p of c?.content?.parts||[])if(p.text&&!p.thought)full+=p.text}
    if(full!==was&&full.trim())o.onText?.(full);if(done)break}
   if(!full.trim())throw err('empty',{detail:why});return full}
- catch(e){if(o.signal?.aborted)throw err('cancelled');if(slow){if(full.length>30)return full;throw err('slow',{model:m})}throw e?.code&&typeof e.code==='string'?{model:m,...e}:err('busy',{model:m,detail:String(e?.message||e)})}
+ catch(e){if(o.signal?.aborted)throw err('cancelled');if(slow){if(full.length>30)return full;throw err('slow',{model:m})}throw e?.code&&typeof e.code==='string'?{model:m,...e}:err('cut',{model:m,detail:String(e?.message||e)})}
  finally{clearTimeout(tm);o.signal?.removeEventListener('abort',stop)}}
 
 // ask(system, turns, {audio, onText, signal}): turns are {me:true|false, t}
@@ -38,7 +47,10 @@ async function ask(system,turns,o={}){
  let m=active||model,first=null;const tried=[];
  for(let n=0;n<4;n++){tried.push(m);
   try{const t=await once(m,req,o);if(m!==(active||model)){active=m;ai.onSwitch?.(m)}return t}
-  catch(e){first??=e;if(!['limit','busy','slow','model','empty'].includes(e.code))throw e;try{list??=await models()}catch{throw first}const nx=choose(list,tried);if(!nx)throw first;m=nx}}
+  catch(e){if(e.code==='offline'||e.code==='cut'){
+    // is Google reachable at all?
+    await nap(900);try{list=await models();e={...e,code:'cut',detail:'Google is reachable, but this request was cut. '+(e.detail||'')}}catch(x){throw{...e,code:navigator.onLine===false?'offline':'network',detail:'models list: '+(x.code||'failed')}}}
+   first??=e;if(!['limit','busy','slow','model','empty','cut'].includes(e.code))throw e;try{list??=await models()}catch{throw first}const nx=choose(list,tried);if(!nx)throw first;m=nx}}
  throw first}
 const askJson=async(...a)=>{const t=await ask(...a);try{return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch{throw err('empty',{detail:'unreadable answer'})}};
 // Gemini's own voice: text in, WAV out. Newer models use "interactions", older ones "generateContent".
