@@ -120,12 +120,12 @@ const HR=/^\s*\**HEARD:\**[ \t]*([^\n]*)\n/i;
 async function reply(text,wav,sys){
  let t=wav?'…':(text||'').trim();if(!t||busy||!cur)return;if(!ai.has()){openKey();return}
  const c=cur,log=$('log');busy=true;await dropMic();hush();log.querySelectorAll('.err').forEach(x=>x.remove());$('send').disabled=true;if(!wav&&!sys){$('draft').value='';grow()}
- const me={r:'s',t,...(sys?{sys:true}:{})};c.msgs.push(me);let mn=node(me);log.append(mn);const lv=document.createElement('div');lv.className='msg te';lv.innerHTML='<div class="b">…</div>';log.append(lv);down();setMode('think');mood='think';note('');
+ const me={r:'s',t,...(sys?{sys:true}:{})};c.msgs.push(me);let mn=node(me);log.append(mn);const lv=document.createElement('div');lv.className='msg te thinking';lv.setAttribute('role','status');lv.setAttribute('aria-label',T()+' is thinking');lv.innerHTML='<div class="b"><span>Thinking</span><span class="typing-dots" aria-hidden="true"><i></i><i></i><i></i></span></div>';log.append(lv);down();setMode('think');mood='think';note('');
  let spoken=false,nothing=false;
  const part=s=>{if(wav){const m=s.match(HR);if(m){s=s.slice(m[0].length);if(me.t==='…'){me.t=m[1].trim()||'(voice message)';nothing=NOTHING.test(me.t);const x=node(me);mn.replaceWith(x);mn=x}}else if(s.length<8||/^\s*\**HEARD/i.test(s))return ''}return s.split(/\n\s*---+\s*(?:\n|$)/)[0].trim()};
  const voice=s=>{if(spoken||!s||nothing||cur!==c||view!=='talk')return;spoken=true;mood='normal';speak(s,{next:true})};
  try{
-  const full=await ai.ask(rules(!!wav),c.msgs.slice(-30).map(m=>({me:m.r==='s',t:m===me&&wav?'(my spoken answer is attached)':m.t})),{audio:wav,onText:s=>{const p=part(s);if(p&&!nothing){lv.firstChild.textContent=p.replace(/\n-+$/,'');down()}if(/\n\s*---+\s*\n/.test(s))voice(p)}});
+  const full=await ai.ask(rules(!!wav),c.msgs.slice(-30).map(m=>({me:m.r==='s',t:m===me&&wav?'(my spoken answer is attached)':m.t})),{audio:wav,onText:s=>{const p=part(s);if(p&&!nothing){lv.classList.remove('thinking');lv.removeAttribute('role');lv.firstChild.textContent=p.replace(/\n-+$/,'');down()}if(/\n\s*---+\s*\n/.test(s))voice(p)}});
   let p=part(full);if(nothing)throw{code:'nothing'};if(me.t==='…')me.t='(voice message)';p=p.replace(/\n\s*\{[\s\S]*$/,'').trim();if(!p)throw{code:'empty'};voice(p);
   let j={};const js=full.includes('---')?full.slice(full.indexOf('---')):full;try{j=JSON.parse(js.slice(js.indexOf('{'),js.lastIndexOf('}')+1))}catch{}
   const arr=x=>Array.isArray(x)?x:[];
