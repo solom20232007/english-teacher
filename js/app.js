@@ -1,4 +1,4 @@
-import {ai} from './ai.js?v=3';
+import {ai} from './ai.js?v=4';
 import {tts,recd,voices} from './voice.js?v=3';
 import {face} from './face.js';
 import {LESSONS} from './lessons.js';
@@ -42,7 +42,7 @@ async function handsFree(my){await sleep(300);for(let i=0;i<80&&busy;i++)await s
 const ERR={setup:'Connect your Gemini key first.',key:'Google did not accept this key. Check it, or make a new one.',limit:'You reached the free limit for now. Wait a minute and try again. If it continues, try tomorrow.',model:'This model is not available. Choose another one in Settings.',busy:'Google is busy right now. Please try again.',slow:'The answer took too long. Please try again.',empty:'The answer was empty. Please try again.',offline:'Your computer is offline. Check your internet.',network:'Your browser could not reach Google. Try again. If it continues, turn off ad blockers or VPN for this page, or try another network, such as your phone.',cut:'The network cut the answer. Please try again.',bad:'Google could not read this request. Please try again.',nomicperm:'The microphone is blocked. Click the icon next to the address, and allow the microphone.',nomic:'No microphone was found.',micbusy:'Another program is using the microphone. Close it and try again.'};
 const etxt=e=>ERR[e?.code]||'Something went wrong. Please try again.',ecode=e=>[e?.model,e?.code,e?.status,e?.detail].filter(Boolean).join(' | ');
 const note=t=>{$('note').textContent=t};
-ai.onSwitch=m=>note('The first model did not answer, so I am using '+m+'.');
+ai.onSwitch=()=>{};
 function errCard(e,retry){const d=document.createElement('div');d.className='err';d.innerHTML=`<b>${T()} could not answer</b><span>${esc(etxt(e))}</span>${ecode(e)?`<details><summary class="small">Details</summary><code>${esc(ecode(e))}</code></details>`:''}<div class="row gap"><button class="main" data-r>Try again</button>${['setup','key'].includes(e?.code)?'<button data-k>Gemini key</button>':''}</div>`;d.querySelector('[data-r]').onclick=()=>{d.remove();retry()};d.querySelector('[data-k]')?.addEventListener('click',openKey);return d}
 
 /* ---------- microphone ---------- */
@@ -224,8 +224,8 @@ let sure=0;$('wipe').onclick=()=>{if(Date.now()-sure>5000){sure=Date.now();$('se
 /* self test */
 let rep='';const line=(ok,t,x)=>{const d=document.createElement('div');d.innerHTML=`<b class="${ok?'ok':'no'}" style="text-decoration:none">${ok?'Works':'Problem'}</b> ${esc(t)}`;$('cout').append(d);rep+=(ok?'OK ':'FAIL ')+x+'\n'};
 $('openChk').onclick=()=>{$('setD').close();$('cout').replaceChildren();$('ccopy').hidden=true;$('chkD').showModal()};$('chkD').onclose=()=>recd?.on&&recd.stop(true);$('ccopy').onclick=()=>navigator.clipboard.writeText(rep).then(()=>$('ccopy').textContent='Copied',()=>{});
-$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web3 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
- b.textContent='Testing Gemini…';const t=performance.now();try{await ai.ask('',[{me:true,t:'Say hello in five words.'}]);const n=((performance.now()-t)/1000).toFixed(1);line(true,`Gemini answered in ${n} seconds (${ai.model()}).`,`ai ${ai.model()} ${n}s`)}catch(e){line(false,etxt(e),'ai '+ecode(e))}
+$('cgo').onclick=async()=>{if(busy)return;const b=$('cgo');b.disabled=true;busy=true;$('cout').replaceChildren();$('ccopy').textContent='Copy the result';tts.retry();rep='web4 '+(navigator.userAgent.match(/(Edg|Chrome|Safari)\/[\d.]+/g)||[]).join(' ')+'\n';
+ b.textContent='Testing Gemini…';const t=performance.now();try{await ai.ask('',[{me:true,t:'Say hello in five words.'}]);const n=((performance.now()-t)/1000).toFixed(1);line(true,`Gemini answered in ${n} seconds (${ai.model()}).`,`ai ${ai.model()} ${n}s [${ai.trace()}]`)}catch(e){line(false,etxt(e),'ai '+ecode(e)+' ['+ai.trace()+']')}
  b.textContent='Listen…';if(tts)try{pend='Hello! Can you hear me?';const r=await tts.speak(pend,{voice:P.voice,rate:P.rate,teacher:P.teacher});line(true,`Voice: ${r.voice||'default'}.`,'tts '+r.voice+(tts.log()?' after '+tts.log():''))}catch(e){line(false,e.code==='limit'?'The free voice limit is used up for now.':'No voice could play.','tts '+e.code+' n='+voices().length+' '+(e.detail||''))}else line(false,'This browser has no voices.','tts none');
  b.textContent='Speak now';if(recd)try{const o=await recd.start({noSpeech:8000,max:12000});line(!o.silent,o.silent?`The microphone heard nothing (${o.label}).`:`The microphone heard you (${o.label}).`,`mic peak=${o.peak.toFixed(4)} spoke=${Math.round(o.spoke)} ${o.label}`);if(o.wav&&!o.silent&&ai.has()){b.textContent='Understanding…';try{const h=await ai.ask('',[{me:true,t:'Transcribe the audio exactly. Reply with the transcript only.'}],{audio:o.wav});line(true,'I understood: '+h.trim(),'heard '+h.trim())}catch(e){line(false,etxt(e),'heard '+ecode(e))}}}catch(e){line(false,etxt(e),'mic '+e.code+' '+(e.detail||''))}
  busy=false;b.textContent='Test again';b.disabled=false;$('ccopy').hidden=false};
