@@ -26,9 +26,24 @@ const T=()=>P.teacher==='maya'?'Maya':'Adam';
 let mode='idle',mood='happy',say=null,cps=14,busy=false,turn=0,pend='',view='talk',cur=null,les=null;
 const still=matchMedia('(prefers-reduced-motion:reduce)');
 let live=false;
-async function showFace(){$('still').src='img/'+P.teacher+'.jpg';try{if(!live){face.init($('face'));live=true;requestAnimationFrame(loop)}await face.load(P.teacher)}catch(e){console.warn(e);$('face').hidden=true}}
+async function showFace(){
+ $('still').src='img/'+P.teacher+'.jpg';
+ $('teacherName').textContent=T();
+ $('teacherLevel').textContent=P.level?P.level+' · '+LVN[P.level]:'Level not set';
+ $('teacherTagline').textContent=P.level?LVN[P.level]+' English · Personal coach':'Ready to find your level';
+ try{if(!live){face.init($('face'));live=true;requestAnimationFrame(loop)}await face.load(P.teacher)}catch(e){console.warn(e);$('face').hidden=true}
+}
 function loop(t){requestAnimationFrame(loop);face.update(t,{mode,mood,say,cps,still:still.matches})}
-function setMode(m){mode=m;$('status').textContent={idle:cur||les?.step==='speak'?'Your turn':'Ready',listen:'Listening',think:T()+' is thinking…',talk:T()+' is speaking'}[m];$('hushB').hidden=m!=='talk'}
+function setMode(m){
+ mode=m;
+ const labels={idle:cur||les?.step==='speak'?'Your turn':'Ready',listen:'Listening — speak naturally',think:T()+' is thinking…',talk:T()+' is speaking'};
+ $('status').textContent=labels[m]||'Ready';
+ $('stage').dataset.mode=m;
+ $('teacherName').textContent=T();
+ $('teacherLevel').textContent=P.level?P.level+' · '+LVN[P.level]:'Level not set';
+ $('teacherTagline').textContent=m==='listen'?'I am listening to you':m==='think'?'Preparing your next response':m==='talk'?'Speaking with you':P.level?LVN[P.level]+' English · Personal coach':'Ready to find your level';
+ $('hushB').hidden=m!=='talk'
+}
 tts.online((t,v)=>ai.has()?ai.voice(t,v):Promise.reject({code:'setup'}));
 if(tts){tts.onState(({state})=>{if(state==='speaking'){say??={text:pend,ms:0,at:performance.now()};setMode('talk')}else if(state==='idle'){say=null;if(mode==='talk')setMode(busy?'think':'idle')}});
  tts.onPosition(({ms,ci,cps:c})=>{if(c)cps=c;if(ci!==undefined)ms=ci/cps*1000;say={text:pend,ms,at:performance.now()}})}
@@ -88,9 +103,18 @@ function start(m,topic=''){
  else t=['Hi! It is good to see you. How was your day today?','Hello! Tell me something good that happened this week.','Hi there! What would you like to talk about today?'][Math.floor(Math.random()*3)];
  const at=Date.now();cur={at,mode:m,topic,open:true,msgs:[{r:'t',t}]};D.sess.unshift(cur);studied();save();go('talk');mood='happy';speak(t,{next:true})}
 const fixes=m=>(m.fix||[]).map(f=>`<div class="fix"><del>${esc(f.said)}</del><br><ins>${esc(f.right)}</ins><p>${esc(f.why)}</p></div>`).join('')+(m.better?`<div class="fix">More natural: <ins>${esc(m.better)}</ins></div>`:'');
-function node(m){const d=document.createElement('div');d.className='msg '+(m.r==='s'?'me':'te');
- if(m.r==='t'){d.innerHTML=`<div class="b">${esc(m.t)}</div><button class="link" data-h>Listen</button><button class="link" data-l>Slowly</button>${(m.words||[]).length?`<div>${m.words.map(w=>`<span class="chip"><b>${esc(w.en)}</b>: ${esc(w.means)}</span>`).join('')}</div>`:''}`;d.querySelector('[data-h]').onclick=()=>speak(m.t);d.querySelector('[data-l]').onclick=()=>speak(m.t,{rate:.7})}
- else d.innerHTML=`<div class="b">${esc(m.t)}</div>`+fixes(m)+(m.checked&&!m.fix?.length&&!m.better?'<div class="fine">Correct</div>':'');return d}
+function node(m){
+ const d=document.createElement('div');d.className='msg '+(m.r==='s'?'me':'te');
+ if(m.r==='t'){
+  d.setAttribute('aria-label',T()+' message');
+  d.innerHTML=`<div class="speaker"><span class="speaker-avatar">${T().slice(0,1)}</span><span><b>${T()}</b><small>AI English coach</small></span></div><div class="b">${esc(m.t)}</div><div class="msg-actions"><button class="link" data-h>Listen</button><button class="link" data-l>Slowly</button></div>${(m.words||[]).length?`<div>${m.words.map(w=>`<span class="chip"><b>${esc(w.en)}</b>: ${esc(w.means)}</span>`).join('')}</div>`:''}`;
+  d.querySelector('[data-h]').onclick=()=>speak(m.t);d.querySelector('[data-l]').onclick=()=>speak(m.t,{rate:.7})
+ }else{
+  d.setAttribute('aria-label','Your message');
+  d.innerHTML=`<div class="speaker student-speaker"><span><b>You</b><small>Your message</small></span><span class="speaker-avatar">Y</span></div><div class="b">${esc(m.t)}</div>`+fixes(m)+(m.checked&&!m.fix?.length&&!m.better?'<div class="fine">Correct</div>':'')
+ }
+ return d
+}
 const down=()=>{$('pane').scrollTop=$('pane').scrollHeight};
 const HR=/^\s*\**HEARD:\**[ \t]*([^\n]*)\n/i;
 async function reply(text,wav,sys){
@@ -136,10 +160,10 @@ function go(v){view=v;for(const b of document.querySelectorAll('#nav button'))b.
 function talkV(){
  if(cur){$('talk').innerHTML='<div id="log" aria-live="polite"></div>';cur.msgs.forEach(m=>$('log').append(node(m)));dock(true);onVoice=w=>reply('',w);onType=t=>reply(t);note(recd?'Press the microphone and speak, or type.':'Type your answer.');down();return}
  const op=D.sess.find(s=>s.open&&s.msgs.length>1);
- $('talk').innerHTML=`<div class="stack"><section><h2>${P.level?"Let's talk":'Hello!'}</h2><p class="small">${P.level?`Your level is ${P.level}, ${LVN[P.level].toLowerCase()}.`:'Five short questions find your level. Then you can talk about anything.'}</p><div class="row gap"><button class="main" id="g1">${P.level?'Open conversation':'Find my level'}</button>${P.level?'':'<button id="g2">Open conversation</button>'}${op?'<button id="g3">Continue the last one</button>':''}</div></section>
- ${P.homework?`<section><h3>Homework</h3><p>${esc(P.homework)}</p></section>`:''}<section><h3>Practise a real situation</h3><div class="tiles">${SC.map(s=>`<button data-s="${s[0]}">${s[1]}</button>`).join('')}</div></section></div>`;
- $('g1').onclick=()=>start(P.level?'free':'placement');if($('g2'))$('g2').onclick=()=>start('free');if($('g3'))$('g3').onclick=()=>{cur=op;go('talk');const l=cur.msgs.at(-1);if(l.r==='t')speak(l.t,{next:true})};$('talk').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>start('role',b.dataset.s));$('pane').scrollTop=0}
-
+ $('talk').innerHTML=`<div class="stack"><section class="welcome-card"><span class="welcome-eyebrow">YOUR NEXT SESSION</span><h2>${P.level?"Let's practise together":'Meet your English teacher'}</h2><p class="small">${P.level?`Your current level is ${P.level}, ${LVN[P.level].toLowerCase()}. We will adapt each conversation to you.`:'Start with a short level check, or begin speaking freely. Your teacher will adapt as you learn.'}</p><div class="row gap"><button class="main" id="g1">${P.level?'Start a conversation':'Find my level'}</button>${P.level?'':'<button id="g2">Start freely</button>'}${op?'<button id="g3">Continue last session</button>':''}</div></section>
+ ${P.homework?`<section class="homework-card"><h3>Homework for you</h3><p>${esc(P.homework)}</p></section>`:''}<section><div class="section-heading"><div><span class="welcome-eyebrow">SPEAK WITH CONFIDENCE</span><h3>Choose a real-life situation</h3></div><span class="small">8 guided role-plays</span></div><div class="tiles">${SC.map(s=>`<button data-s="${s[0]}">${s[1]}<span>Practise speaking ↗</span></button>`).join('')}</div></section></div>`;
+ $('g1').onclick=()=>start(P.level?'free':'placement');if($('g2'))$('g2').onclick=()=>start('free');if($('g3'))$('g3').onclick=()=>{cur=op;go('talk');const l=cur.msgs.at(-1);if(l.r==='t')speak(l.t,{next:true})};$('talk').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>start('role',b.dataset.s));$('pane').scrollTop=0
+}
 /* grammar */
 function grammarV(){
  if(les){lessonV();return}
@@ -204,6 +228,7 @@ function progressV(){
 /* ---------- controls ---------- */
 const grow=()=>{const d=$('draft');d.style.height='auto';d.style.height=Math.min(130,d.scrollHeight+2)+'px'};
 document.querySelectorAll('#nav button').forEach(b=>b.onclick=async()=>{if(b.dataset.v===view&&view!=='grammar')return;await dropMic();hush();go(b.dataset.v)});
+$('teacherSettings').onclick=()=>$('openSet').click();
 $('f').onsubmit=e=>{e.preventDefault();const t=$('draft').value.trim();if(t)onType?.(t)};$('draft').oninput=grow;$('draft').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();$('f').requestSubmit()}};
 $('mic').onclick=()=>listen();$('cancelMic').onclick=()=>recd?.stop(true);$('hushB').onclick=hush;$('end').onclick=finish;
 $('simple').onclick=()=>reply('Please say that again in simpler words.',null,true);$('idea').onclick=()=>reply("I'm not sure what to say. Please give me two example answers.",null,true);
